@@ -10,12 +10,11 @@ name: Publish SDKs
 #   sdk_go/v0.3.3     -> Go module tag; nothing to publish, the proxy reads the repo
 #
 # Secrets required (repository settings -> Secrets and variables -> Actions):
-#   NPM_TOKEN              npm automation token with publish rights
 #   MAVEN_CENTRAL_USERNAME Sonatype Central portal token username
 #   MAVEN_CENTRAL_PASSWORD Sonatype Central portal token password
 #   MAVEN_GPG_KEY          ASCII-armored private GPG key (Central requires signed artifacts)
 #   MAVEN_GPG_PASSPHRASE   passphrase for that key
-# PyPI and RubyGems both use Trusted Publishing (OIDC), so neither needs a secret.
+# npm, PyPI and RubyGems all use Trusted Publishing (OIDC), so none of them needs a secret.
 # Packagist stores nothing here either: it indexes sdk_php/composer.json straight from this repo.
 
 on:
@@ -27,15 +26,21 @@ jobs:
   npm:
     if: startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'npm-v')
     runs-on: ubuntu-latest
+    # npm Trusted Publishing: no token. npm trusts this repo + this workflow file (set on each
+    # package's Settings page on npmjs.com) and exchanges the job's OIDC token for a one-time
+    # publish credential. The same OIDC token signs the provenance statement.
     permissions:
       contents: read
-      id-token: write   # required by --provenance, which signs the package to this repo and commit
+      id-token: write   # the OIDC token trusted publishing and --provenance both need
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - name: Use npm 11
+        run: npm install -g npm@^11.5.1 && npm --version
       - name: Test node SDK
         working-directory: sdk_node
         run: npm test
@@ -56,8 +61,6 @@ jobs:
           else
             npm publish --provenance --access public
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Publish @ziplogger/browser
         working-directory: sdk_browser
         run: |
@@ -67,8 +70,6 @@ jobs:
           else
             npm publish --provenance --access public
           fi
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   pypi:
     if: startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'pypi-v')

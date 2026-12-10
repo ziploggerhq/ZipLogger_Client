@@ -37,6 +37,25 @@ Verified against the registries directly, not from the workflow's last green run
 | Packagist | `ziplogger/ziplogger` | **not submitted** — `packagist.org/packages/ziplogger/ziplogger` is a 404 |
 | RubyGems | `ziplogger` | **not submitted** — no Trusted Publisher configured |
 
+## npm: Trusted Publishing
+
+The `npm` job publishes without a token. Each package trusts this repo and workflow on npmjs.com,
+and npm swaps the job's OIDC token for a one-time publish credential. Set on both
+[`ziplogger`](https://www.npmjs.com/package/ziplogger/access) and
+[`@ziplogger/browser`](https://www.npmjs.com/package/@ziplogger/browser/access), under
+**Settings → Trusted Publisher → GitHub Actions**:
+
+- **Organization or user:** `ziploggerhq`
+- **Repository:** `ZipLogger_Client`
+- **Workflow filename:** `publish.yml`
+- **Environment name:** empty (the `npm` job has no `environment:`)
+
+The job needs `id-token: write` and npm 11.5.1 or later (it installs npm 11; Node 22 ships npm 10).
+A publish that fails with `E404` on the `PUT`, or `ENEEDAUTH`, means the trust above does not match
+this repo, file name or package. The old `NPM_TOKEN` secret is no longer read. Once a trusted publish
+has worked, set each package's **Publishing access** to *Require two-factor authentication and
+disallow tokens*, and delete the secret and the npm token behind it.
+
 ## RubyGems: one-time setup
 
 The `rubygems` job failed on a `v0.6.0` release with:
