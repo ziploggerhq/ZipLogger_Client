@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/ziploggerhq/ZipLogger_Client/main/assets/ziplogger-icon.png" alt="ZipLogger" width="64" height="64">
+
 # @ziplogger/browser
 
 Browser SDK for [ZipLogger](https://ziplogger.ai) — product-analytics events,
