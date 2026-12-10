@@ -1,6 +1,6 @@
 {
   "name": "ziplogger",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "ZipLogger Node.js SDK \u2014 core client plus Pino and Winston transports, and the ziplogger CLI for releases, deploys and source maps from CI.",
   "license": "MIT",
   "main": "index.js",

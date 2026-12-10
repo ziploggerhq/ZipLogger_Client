@@ -1,6 +1,6 @@
 {
   "name": "@ziplogger/browser",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "ZipLogger browser SDK \u2014 product-analytics events, console errors, unhandled rejections, distributed tracing, session replay and real-user monitoring (Web Vitals, page loads, fetch timings) from web apps, with a React error boundary. Zero dependencies.",
   "license": "MIT",
   "type": "module",
