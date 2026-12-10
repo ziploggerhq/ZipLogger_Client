@@ -155,7 +155,8 @@ ziplogger.instrumentFetch({ propagateTo: ['https://api.yourcompany.com'] })
 ```
 
 This wraps `fetch`, adds a W3C `traceparent` header so your instrumented backend continues the
-same trace, exports a browser-side root span, and logs failed requests with the trace id. It also
+same trace, exports a browser-side root span, and logs failed requests with the trace id and the
+server's error message. It also
 carries the session id as W3C `baggage`, which a backend on `ZipLogger.Metrics.AspNetCore` (or any
 OpenTelemetry SDK with a baggage span processor) copies onto its own spans — so a session, not
 just one request, can be traced across services. See the

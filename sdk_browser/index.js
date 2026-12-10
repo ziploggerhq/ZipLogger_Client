@@ -21,6 +21,81 @@ function randomHex(bytes) {
   return out
 }
 
+// A failed request's own explanation ("The payment provider is not configured") is usually the
+// fastest way to the cause, and the browser is often the only place it is seen. These bound what
+// instrumentFetch reads to find it: a short JSON or plain-text body, never a page or a stream.
+const FAILURE_BODY_LIMIT = 8 * 1024
+const FAILURE_BODY_TIMEOUT_MS = 2_000
+const FAILURE_MESSAGE_MAX = 300
+const FAILURE_MESSAGE_KEYS = ['message', 'detail', 'error', 'error_description', 'title']
+
+/** The first `limit` bytes of a response body as text; never throws, gives up after `timeoutMs`. */
+async function readBodyPrefix(response, limit, timeoutMs) {
+  const reader = response.body && typeof response.body.getReader === 'function' ? response.body.getReader() : null
+  if (!reader) return (await response.text()).slice(0, limit)
+  const decoder = new TextDecoder()
+  let text = ''
+  let size = 0
+  let timer
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ done: true, timedOut: true }), timeoutMs) })
+  try {
+    while (size < limit) {
+      const chunk = await Promise.race([reader.read(), timeout])
+      if (chunk.timedOut) return null
+      if (chunk.done) break
+      size += chunk.value.byteLength
+      text += decoder.decode(chunk.value, { stream: true })
+    }
+    return text.slice(0, limit)
+  } finally {
+    clearTimeout(timer)
+    reader.cancel().catch(() => {})
+  }
+}
+
+/** The message a JSON error body carries: `message`, `detail`, `error`, `error_description` or
+ *  `title` (ProblemDetails), a nested `error.message`, or FastAPI's `detail: [{ msg }]`. */
+function messageFromJson(body) {
+  if (typeof body === 'string') return body
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return undefined
+  for (const key of FAILURE_MESSAGE_KEYS) {
+    const value = body[key]
+    if (typeof value === 'string' && value.trim()) return value
+    if (value && typeof value === 'object' && !Array.isArray(value) && typeof value.message === 'string') return value.message
+    if (Array.isArray(value)) {
+      const parts = value.map((d) => (typeof d === 'string' ? d : d && typeof d.msg === 'string' ? d.msg : d && typeof d.message === 'string' ? d.message : null)).filter(Boolean)
+      if (parts.length) return parts.join('; ')
+    }
+  }
+  return undefined
+}
+
+/** The server's explanation in a failed response, or undefined. Reads a clone, so the caller's
+ *  response is untouched; only small JSON and plain-text bodies are read, never HTML or a stream. */
+async function failureMessage(response) {
+  try {
+    const type = (response.headers.get('content-type') || '').toLowerCase()
+    const json = type.includes('json')
+    if (!json && !type.startsWith('text/plain')) return undefined
+    const length = Number(response.headers.get('content-length'))
+    if (length > FAILURE_BODY_LIMIT) return undefined
+    const text = await readBodyPrefix(response.clone(), FAILURE_BODY_LIMIT, FAILURE_BODY_TIMEOUT_MS)
+    if (!text || !text.trim()) return undefined
+    let message
+    if (json) {
+      try { message = messageFromJson(JSON.parse(text)) } catch { return undefined }   // cut off or not JSON
+    } else {
+      message = text
+    }
+    if (typeof message !== 'string') return undefined
+    message = message.replace(/\s+/g, ' ').trim()
+    if (!message || message.startsWith('<')) return undefined
+    return message.length > FAILURE_MESSAGE_MAX ? message.slice(0, FAILURE_MESSAGE_MAX - 1) + '…' : message
+  } catch {
+    return undefined                                    // a body that cannot be read is no reason to lose the log
+  }
+}
+
 export class ZipLoggerBrowser {
   /** @param {import('./index').BrowserOptions} options */
   constructor(options) {
@@ -59,6 +134,8 @@ export class ZipLoggerBrowser {
     this._timer = null
     this._sending = Promise.resolve()
     this._detach = []
+    // Failed-request logs waiting for the response's message (instrumentFetch); flush() waits for them.
+    this._pendingFailures = new Set()
 
     this._events = []
     this._eventTimer = null
@@ -328,12 +405,18 @@ export class ZipLoggerBrowser {
    * session did across services. Servers must allow `baggage` in CORS the same way they allow
    * `traceparent`. Pass `propagateSession: false` to keep sending only the trace id.
    *
-   * @param {{ propagateTo?: string[], logFailures?: boolean, sendSpans?: boolean, serviceName?: string, propagateSession?: boolean }} [options]
+   * A request that fails with HTTP >= 400 is logged with the server's own explanation when the
+   * response is a short JSON or plain-text body (`message`, `detail`, `error`, `title`, …): in the
+   * log message and as `fields.responseMessage`. Pass `captureResponseMessage: false` to log the
+   * status only.
+   *
+   * @param {{ propagateTo?: string[], logFailures?: boolean, captureResponseMessage?: boolean, sendSpans?: boolean, serviceName?: string, propagateSession?: boolean }} [options]
    */
   instrumentFetch(options = {}) {
     if (!HAS_WINDOW || typeof window.fetch !== 'function') return () => {}
     const propagateTo = options.propagateTo || []
     const logFailures = options.logFailures !== false
+    const captureResponseMessage = options.captureResponseMessage !== false
     const sendSpans = options.sendSpans !== false
     const serviceName = options.serviceName || `${this._source}-browser`
     const ingestOrigin = this._url.split('/').slice(0, 3).join('/')
@@ -425,11 +508,22 @@ export class ZipLoggerBrowser {
         const response = await original(input, { ...init, headers })
         finish(response.status)
         if (logFailures && response.status >= 400) {
-          self.log({
+          const logFailure = (responseMessage) => self.log({
             severity: response.status >= 500 ? 'error' : 'warn',
-            message: `${method} ${url} failed with HTTP ${response.status}`,
-            fields: { traceId, spanId, httpStatus: response.status, requestUrl: String(url) },
+            message: `${method} ${url} failed with HTTP ${response.status}` + (responseMessage ? `: ${responseMessage}` : ''),
+            fields: {
+              traceId, spanId, httpStatus: response.status, requestUrl: String(url),
+              ...(responseMessage ? { responseMessage } : {}),
+            },
           })
+          if (captureResponseMessage) {
+            // Read in the background: the caller gets its response now, untouched.
+            const pending = failureMessage(response).then(logFailure).catch(() => {})
+            self._pendingFailures.add(pending)
+            pending.then(() => self._pendingFailures.delete(pending))
+          } else {
+            logFailure(undefined)
+          }
         }
         return response
       } catch (error) {
@@ -564,6 +658,9 @@ export class ZipLoggerBrowser {
 
   /** Send anything still buffered, logs and events both. Pass keepalive=true during page unload. */
   async flush(keepalive = false) {
+    // A failed request whose message is still being read is logged first, except during page
+    // unload (keepalive), when there is no time to wait. Each read gives up on its own after 2 s.
+    if (!keepalive && this._pendingFailures.size > 0) await Promise.allSettled([...this._pendingFailures])
     if (this._timer !== null) { clearTimeout(this._timer); this._timer = null }
     if (this._eventTimer !== null) { clearTimeout(this._eventTimer); this._eventTimer = null }
     this._sending = this._sending.then(() => this._drain(keepalive)).catch(() => {})

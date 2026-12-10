@@ -18,6 +18,20 @@ Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'node-test'
 
 const { ZipLoggerBrowser } = await import('../index.js')
 
+// Failed answers the API gives, by path: what instrumentFetch may read the server's message from.
+const FAILURES = {
+  '/api/not-configured': { status: 503, type: 'application/json; charset=utf-8', body: JSON.stringify({ message: 'The research service is not configured on this server.' }) },
+  '/api/problem': { status: 400, type: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'Bad Request', detail: 'Name is required' }) },
+  '/api/title-only': { status: 400, type: 'application/problem+json', body: JSON.stringify({ title: 'One or more validation errors occurred.', errors: { Name: ['Required'] } }) },
+  '/api/fastapi': { status: 422, type: 'application/json', body: JSON.stringify({ detail: [{ loc: ['body', 'name'], msg: 'field required' }, { msg: 'too short' }] }) },
+  '/api/nested': { status: 500, type: 'application/json', body: JSON.stringify({ error: { code: 'E1', message: 'Database is down' } }) },
+  '/api/plain': { status: 500, type: 'text/plain', body: '  Upstream\n timed out  ' },
+  '/api/html': { status: 502, type: 'text/html', body: '<html><body>Bad gateway</body></html>' },
+  '/api/no-message': { status: 500, type: 'application/json', body: JSON.stringify({ code: 42 }) },
+  '/api/long': { status: 500, type: 'application/json', body: JSON.stringify({ message: 'x'.repeat(1000) }) },
+  '/api/huge': { status: 500, type: 'application/json', chunks: [`{"message":"${'y'.repeat(6000)}`, `${'y'.repeat(6000)}"}`] },
+}
+
 // Two servers on purpose: ZipLogger ingest on one origin, the app's own API on another. Requests
 // to the ingest origin are never instrumented (the SDK does not trace its own shipping), so the
 // API has to live elsewhere for propagation to happen — exactly as in a real deployment.
@@ -38,6 +52,18 @@ beforeEach(async () => {
   })
   api = http.createServer((req, res) => {
     apiRequests.push({ path: req.url, traceparent: req.headers.traceparent, baggage: req.headers.baggage })
+    const canned = FAILURES[req.url]
+    if (canned) {
+      res.statusCode = canned.status
+      if (canned.type) res.setHeader('Content-Type', canned.type)
+      if (canned.chunks) {                     // no Content-Length: the size is only known by reading
+        for (const chunk of canned.chunks) res.write(chunk)
+        res.end()
+      } else {
+        res.end(canned.body)
+      }
+      return
+    }
     res.statusCode = req.url.includes('fail') ? 500 : 200
     res.end('{}')
   })
@@ -236,4 +262,80 @@ test('requestCorrelationTtlMs: 0 turns inference off but keeps explicit ids', as
   assert.equal(events().find((x) => x.name === 'linked').requestId, 'abc')
   stop()
   await c.close()
+})
+
+const failureLogs = () => requests.filter((r) => r.path.includes('/logs')).flatMap((r) => r.lines).filter((l) => /failed with HTTP/.test(l.message))
+
+test('a failed request is logged with the message the server sent, and the app still reads the body', async () => {
+  const c = makeClient()
+  const stop = c.instrumentFetch({ propagateTo: [origin()], sendSpans: false })
+
+  const res = await fetch(`${origin()}/api/not-configured`)
+  // The SDK reads a clone: the app's own response is untouched.
+  assert.deepEqual(await res.json(), { message: 'The research service is not configured on this server.' })
+  stop()
+  await c.close()
+
+  const [failure] = failureLogs()
+  assert.equal(failure.message, `GET ${origin()}/api/not-configured failed with HTTP 503: The research service is not configured on this server.`)
+  assert.equal(failure.fields.responseMessage, 'The research service is not configured on this server.')
+  assert.equal(failure.fields.httpStatus, 503)
+  assert.equal(failure.fields.traceId, traceIdOf(apiRequests[0].traceparent))
+  assert.equal(failure.severity, 'error')
+})
+
+test('the message is found in the common error body shapes', async () => {
+  const c = makeClient()
+  const stop = c.instrumentFetch({ propagateTo: [origin()], sendSpans: false })
+  const cases = {
+    '/api/problem': 'Name is required',                                  // ProblemDetails: detail before title
+    '/api/title-only': 'One or more validation errors occurred.',
+    '/api/fastapi': 'field required; too short',
+    '/api/nested': 'Database is down',
+    '/api/plain': 'Upstream timed out',                                  // whitespace collapsed
+  }
+  for (const path of Object.keys(cases)) await fetch(`${origin()}${path}`)
+  stop()
+  await c.close()
+
+  const logs = failureLogs()
+  for (const [path, expected] of Object.entries(cases)) {
+    const log = logs.find((l) => l.fields.requestUrl === `${origin()}${path}`)
+    assert.ok(log, `${path} was logged`)
+    assert.equal(log.fields.responseMessage, expected, path)
+  }
+  assert.equal(logs.find((l) => l.fields.requestUrl.endsWith('/api/problem')).severity, 'warn')
+})
+
+test('no message from HTML, from a body without one, or from an oversized body; long ones are cut', async () => {
+  const c = makeClient()
+  const stop = c.instrumentFetch({ propagateTo: [origin()], sendSpans: false })
+  for (const path of ['/api/html', '/api/no-message', '/api/huge', '/api/long']) {
+    const res = await fetch(`${origin()}${path}`)
+    await res.text()                                                     // the app can still read every one
+  }
+  stop()
+  await c.close()
+
+  const logs = failureLogs()
+  const by = (path) => logs.find((l) => l.fields.requestUrl === `${origin()}${path}`)
+  for (const path of ['/api/html', '/api/no-message', '/api/huge']) {
+    assert.ok(by(path), `${path} was still logged`)
+    assert.equal(by(path).fields.responseMessage, undefined, path)
+    assert.match(by(path).message, /failed with HTTP \d+$/, path)
+  }
+  assert.equal(by('/api/long').fields.responseMessage.length, 300)
+  assert.ok(by('/api/long').fields.responseMessage.endsWith('…'))
+})
+
+test('captureResponseMessage: false logs the status only', async () => {
+  const c = makeClient()
+  const stop = c.instrumentFetch({ propagateTo: [origin()], sendSpans: false, captureResponseMessage: false })
+  await fetch(`${origin()}/api/not-configured`)
+  stop()
+  await c.close()
+
+  const [failure] = failureLogs()
+  assert.equal(failure.message, `GET ${origin()}/api/not-configured failed with HTTP 503`)
+  assert.equal(failure.fields.responseMessage, undefined)
 })

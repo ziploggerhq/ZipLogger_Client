@@ -139,7 +139,12 @@ This wraps `window.fetch` so that every request to your own backend:
 - exports a browser-side root span, so the waterfall starts in the user's browser instead of at
   your load balancer;
 - is logged automatically when it fails (HTTP 400 or above, or a network error), with the trace id
-  in `fields.traceId`.
+  in `fields.traceId`. When the failed response is a short JSON or plain-text body, the server's own
+  explanation goes with it: `GET /api/reports failed with HTTP 503: The report service is not
+  configured`, and on its own in `fields.responseMessage`. The SDK looks for `message`, `detail`,
+  `error` (or `error.message`), `error_description` and `title` (so ProblemDetails and FastAPI
+  validation errors work), reads a copy of the body (your code gets the response untouched), and
+  never reads HTML, streams or bodies over 8 KB. The message is cut at 300 characters.
 - carries the user's **session id** as W3C `baggage` (`session.id=…`), and puts it on the
   browser-side root span as the OpenTelemetry `session.id` attribute. A backend that copies
   `baggage` onto its own spans (`ZipLogger.Metrics.AspNetCore` does this automatically; any
@@ -157,6 +162,7 @@ database waterfall in one click, and from there to everything else that session 
 |---|---|---|
 | `propagateTo` | `[]` | Extra origin prefixes to trace, beyond same-origin |
 | `logFailures` | `true` | Log requests that fail with HTTP >= 400 or a network error |
+| `captureResponseMessage` | `true` | Add the server's message from a failed JSON or plain-text response to the failure log (`fields.responseMessage`). `false` logs the status only, for APIs whose error bodies may carry personal data |
 | `sendSpans` | `true` | Export the browser-side root span |
 | `serviceName` | `<source>-browser` | Service name for browser spans |
 | `propagateSession` | `true` | Send `session.id` as baggage and on the browser span. `false` propagates the trace id only |

@@ -207,6 +207,13 @@ export declare class ZipLoggerBrowser {
   instrumentFetch(options?: {
     propagateTo?: string[]
     logFailures?: boolean
+    /**
+     * When a request fails with HTTP >= 400 and the response is a short JSON or plain-text body,
+     * add the server's message (`message`, `detail`, `error`, `error_description` or `title`) to
+     * the failure log and as `fields.responseMessage` (default true). Reads a clone; the response
+     * the app gets is untouched. Set false to log the status only.
+     */
+    captureResponseMessage?: boolean
     /** Export a browser-side root span per request (default true) so the waterfall starts in the browser. */
     sendSpans?: boolean
     /** Service name for browser spans (default "<source>-browser"). */
