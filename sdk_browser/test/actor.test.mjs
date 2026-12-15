@@ -127,6 +127,45 @@ test('a verified person with a token gets a cookie and request headers; verdict 
   d.stop()
 })
 
+// The cookie belongs to the browser, a session to one tab. On ziplogger.dev (2026-12-15) an open tab that was still
+// unknown replaced the token of a tab ZipLogger had just decided was a bot, and the bot was let in again.
+const signed = (cls, sid, expiresIn = 600) =>
+  'h.' + Buffer.from(JSON.stringify({ cls, sid, exp: Math.floor(Date.now() / 1000) + expiresIn })).toString('base64url') + '.s'
+
+async function tabGetsToken(cookie, classification, sidOf = () => 'this_tab') {
+  const zlc = client()
+  cookies = cookie ? ['__zl_bv=' + encodeURIComponent(cookie(zlc.identity.sessionId))] : []
+  const before = cookies.length
+  const token = signed(classification, sidOf(zlc))
+  const zl = server([{ body: verdict({ classification, status: classification === 'unknown' ? 'inconclusive' : 'verified', token,
+    tokenExpiresAt: Math.floor(Date.now() / 1000) + 600, nextReportMs: 60000 }) }])
+  const d = attachActorDetector(zlc, { fetch: zl.fetch, firstReportMs: 2, minReportMs: 2 })
+  await sleep(30)
+  const result = { wrote: cookies.length > before, own: d.token() === token }
+  d.stop()
+  return result
+}
+
+for (const cls of ['bot', 'human']) {
+  test(`an undecided tab leaves another tab's ${cls} token in the cookie, and keeps its own for its API calls`, async () => {
+    assert.deepEqual(await tabGetsToken(() => signed(cls, 'other_tab'), 'unknown'), { wrote: false, own: true })
+  })
+}
+
+test('an undecided tab writes the cookie when nothing decided is in it', async () => {
+  const wrote = { wrote: true, own: true }
+  assert.deepEqual(await tabGetsToken(null, 'unknown'), wrote, 'no cookie')
+  assert.deepEqual(await tabGetsToken(() => signed('unknown', 'other_tab'), 'unknown'), wrote, 'another undecided tab')
+  assert.deepEqual(await tabGetsToken(() => signed('bot', 'other_tab', -5), 'unknown'), wrote, 'expired')
+  assert.deepEqual(await tabGetsToken((own) => signed('human', own), 'unknown'), wrote, 'its own verdict, which lapsed')
+  assert.deepEqual(await tabGetsToken(() => 'not a token', 'unknown'), wrote, 'unreadable')
+})
+
+test('a decided tab always writes the cookie', async () => {
+  assert.equal((await tabGetsToken(() => signed('human', 'other_tab'), 'bot')).wrote, true)
+  assert.equal((await tabGetsToken(() => signed('bot', 'other_tab'), 'human')).wrote, true)
+})
+
 test('a refused key stops reporting', async () => {
   const zl = server([{ status: 401, body: {} }])
   attachActorDetector(client(), { fetch: zl.fetch, firstReportMs: 2, minReportMs: 2 })

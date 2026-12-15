@@ -167,6 +167,8 @@ detector.onVerdict((v) => console.log(v.classification, v.status))
 - With **Bot Protection** on, a verified visitor also gets a short-lived signed token (in a first-party
   `__zl_bv` cookie; `detector.headers()` gives it for your own API calls) that your server middleware
   checks: `ziplogger/express` for Node, `ZipLogger.BotProtection.AspNetCore` for .NET.
+  The cookie is shared by all tabs while each tab is judged by itself: a tab that is still unknown never
+  replaces another tab's human or bot token.
 
 ## Notes
 

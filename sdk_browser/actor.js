@@ -23,7 +23,7 @@ import { BehaviorSession } from './actor/session.js'
 import { DomEventCollector } from './actor/collector.js'
 import { buildReport, pageUrl } from './actor/report.js'
 
-export const ACTOR_SDK_VERSION = '0.10.1'
+export const ACTOR_SDK_VERSION = '0.10.2'
 
 const HAS_WINDOW = typeof window !== 'undefined' && typeof document !== 'undefined'
 const TOKEN_KEY = 'zl_bv'
@@ -134,7 +134,7 @@ export function attachActorDetector(client, options = {}) {
         category: r.category ?? null, dataQuality: r.dataQuality }
       const changed = !state.verdict || state.verdict.classification !== verdict.classification || state.verdict.status !== verdict.status
       state.verdict = verdict
-      if (r.token) setToken(r.token, r.tokenExpiresAt)
+      if (r.token) setToken(r.token, r.tokenExpiresAt, verdict.classification)
       if (changed) for (const fn of listeners) { try { fn(verdict) } catch { /* listener errors stay theirs */ } }
       if (final) return
       const decided = verdict.status === 'verified' || verdict.status === 'declared'
@@ -150,15 +150,29 @@ export function attachActorDetector(client, options = {}) {
     }
   }
 
-  function setToken(token, expiresAt) {
+  function setToken(token, expiresAt, classification) {
     state.token = token
     state.tokenExpiresAt = Number(expiresAt) || 0
     try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ t: token, e: state.tokenExpiresAt })) } catch { /* storage off */ }
-    if (opts.cookie) {
+    // The cookie is the whole browser's, a session is one tab's: a tab that knows nothing yet must not erase what
+    // another tab was decided to be. Without this, a second open tab lets a detected bot back in (and a person out).
+    if (opts.cookie && !(classification === 'unknown' && decidedElsewhere())) {
       const maxAge = Math.max(1, Math.floor(state.tokenExpiresAt - Date.now() / 1000))
       const secure = location.protocol === 'https:' ? '; Secure' : ''
       document.cookie = `${opts.cookieName}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`
     }
+  }
+
+  /** Whether the cookie holds another session's unexpired human or bot token. Read only to choose; the server verifies it. */
+  function decidedElsewhere() {
+    try {
+      const prefix = opts.cookieName + '='
+      const saved = document.cookie.split('; ').find((c) => c.startsWith(prefix))
+      if (!saved) return false
+      const payload = decodeURIComponent(saved.slice(prefix.length)).split('.')[1]
+      const c = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')))
+      return (c.cls === 'human' || c.cls === 'bot') && c.sid !== client.identity.sessionId && c.exp * 1000 > Date.now()
+    } catch { return false }
   }
 
   function restoreToken() {
