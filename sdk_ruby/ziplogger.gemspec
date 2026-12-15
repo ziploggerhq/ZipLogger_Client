@@ -5,7 +5,7 @@ require_relative "lib/ziplogger/version"
 Gem::Specification.new do |spec|
   spec.name = "ziplogger"
   spec.version = Ziplogger::VERSION
-  spec.authors = ["Ahaliav Fox"]
+  spec.authors = ["ZipLogger"]
   spec.email = ["support@ziplogger.ai"]
 
   spec.summary = "Ruby SDK for ZipLogger: batching, retries, backpressure, and automatic enrichment."

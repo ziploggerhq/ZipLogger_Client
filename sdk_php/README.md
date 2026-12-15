@@ -137,9 +137,9 @@ Options: `apiKey`, `endpoint`, `policyCachePath`, `failModeWithoutPolicy` (`open
 `alwaysAllowPaths`, `trustProxy`, `verifyCrawlers`, `diagnosticHeaders`, `logger`. PHP-FPM has no background
 thread, so the policy lives in a cache file (default in `sys_get_temp_dir()`); when it is due, one request
 refreshes it (after the response under FPM) and one request sends the 60-second report. Details:
-[docs/php.md](../docs/php.md#bot-protection-middleware).
+[docs/php.md](https://github.com/ziploggerhq/ZipLogger_Client/blob/main/docs/php.md#bot-protection-middleware).
 
-Full guide, including Symfony, queue workers and WordPress: [docs/php.md](../docs/php.md).
+Full guide, including Symfony, queue workers and WordPress: [docs/php.md](https://github.com/ziploggerhq/ZipLogger_Client/blob/main/docs/php.md).
 
 ## Test
 

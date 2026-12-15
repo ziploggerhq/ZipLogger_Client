@@ -6,7 +6,7 @@
   "keywords": ["ziplogger", "logging", "monolog", "psr-3", "observability", "logs", "bot-protection", "psr-15", "middleware"],
   "homepage": "https://ziplogger.ai",
   "authors": [
-    { "name": "Ahaliav Fox" }
+    { "name": "ZipLogger", "email": "support@ziplogger.ai", "homepage": "https://ziplogger.ai" }
   ],
   "support": {
     "issues": "https://github.com/ziploggerhq/ZipLogger_Client/issues",
