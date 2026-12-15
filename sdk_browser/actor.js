@@ -23,14 +23,14 @@ import { BehaviorSession } from './actor/session.js'
 import { DomEventCollector } from './actor/collector.js'
 import { buildReport, pageUrl } from './actor/report.js'
 
-export const ACTOR_SDK_VERSION = '0.10.0'
+export const ACTOR_SDK_VERSION = '0.10.1'
 
 const HAS_WINDOW = typeof window !== 'undefined' && typeof document !== 'undefined'
 const TOKEN_KEY = 'zl_bv'
 const DEFAULTS = {
   enabled: true,
-  /** First report this long after start; then the server says when the next is due. */
-  firstReportMs: 4000,
+  /** First report this long after start: it starts the server's clock, so it goes early. Then the server says when the next is due. */
+  firstReportMs: 500,
   minReportMs: 2000,
   maxReportMs: 60000,
   /** Stop measuring after this long on one page if nothing has been decided. */
@@ -95,17 +95,17 @@ export function attachActorDetector(client, options = {}) {
     return api
   }
   state.startedAt = Date.now()
-  schedule(opts.firstReportMs)
+  schedule(opts.firstReportMs, 0)
 
   onHide = () => { if (!state.stopped) void send(true) }
   window.addEventListener('pagehide', onHide)
   onVisibility = () => { if (document.visibilityState === 'hidden') onHide() }
   document.addEventListener('visibilitychange', onVisibility)
 
-  function schedule(ms) {
+  function schedule(ms, least = opts.minReportMs) {
     clearTimeout(state.timer)
     if (state.stopped) return
-    state.timer = setTimeout(() => { void send(false) }, Math.min(opts.maxReportMs, Math.max(opts.minReportMs, ms)))
+    state.timer = setTimeout(() => { void send(false) }, Math.min(opts.maxReportMs, Math.max(least, ms)))
   }
 
   async function send(final) {

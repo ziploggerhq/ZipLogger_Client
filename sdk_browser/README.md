@@ -156,7 +156,8 @@ detector.onVerdict((v) => console.log(v.classification, v.status))
 
 - ZipLogger decides, not the page: the detector sends aggregated measurements and the server scores them
   with its own rules. A score or `actor.type` set by a page is ignored.
-- A person is labelled human from 85 % confidence after enough activity (about 30 seconds); a quiet or
+- A person is labelled human from 85 % confidence after enough activity, at the earliest 10 seconds into the visit (the
+  workspace's *Observation window* setting decides when the check runs); a quiet or
   short session stays **unknown**, never "bot" by default.
 - Nothing typed, no key values, no form values, no password-field events, no coordinates and no query
   strings leave the page. Add `data-zl-no-track` to any element to keep presses and keys inside it out.
