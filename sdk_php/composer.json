@@ -1,9 +1,9 @@
 {
   "name": "ziplogger/ziplogger",
-  "description": "ZipLogger PHP SDK: core client, Monolog handler and PSR-3 logger. Batching, retries, backpressure, automatic enrichment.",
+  "description": "ZipLogger PHP SDK: core client, Monolog handler and PSR-3 logger. Batching, retries, backpressure, automatic enrichment. Plus Bot Protection middleware (plain PHP, PSR-15, Laravel).",
   "type": "library",
   "license": "MIT",
-  "keywords": ["ziplogger", "logging", "monolog", "psr-3", "observability", "logs"],
+  "keywords": ["ziplogger", "logging", "monolog", "psr-3", "observability", "logs", "bot-protection", "psr-15", "middleware"],
   "homepage": "https://ziplogger.ai",
   "authors": [
     { "name": "Ahaliav Fox" }
@@ -21,10 +21,17 @@
   },
   "require-dev": {
     "phpunit/phpunit": "^10.5",
-    "monolog/monolog": "^3.0"
+    "monolog/monolog": "^3.0",
+    "nyholm/psr7": "^1.8",
+    "psr/http-factory": "^1.0",
+    "psr/http-server-middleware": "^1.0",
+    "symfony/http-foundation": "^6.4 || ^7.0"
   },
   "suggest": {
-    "monolog/monolog": "To ship Monolog (Laravel, Symfony) records with ZipLogger\\Monolog\\ZipLoggerHandler (^2.0 || ^3.0)"
+    "monolog/monolog": "To ship Monolog (Laravel, Symfony) records with ZipLogger\\Monolog\\ZipLoggerHandler (^2.0 || ^3.0)",
+    "ext-openssl": "Bot Protection: needed to verify ES256 verification tokens (without it verification counts as unavailable and each rule's fail mode applies)",
+    "psr/http-server-middleware": "Bot Protection: the PSR-15 middleware ZipLogger\\BotProtection\\Middleware (^1.0)",
+    "psr/http-factory": "Bot Protection: the PSR-17 factories the PSR-15 middleware builds its responses with (^1.0)"
   },
   "autoload": {
     "psr-4": { "ZipLogger\\": "src/" }

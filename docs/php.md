@@ -433,6 +433,109 @@ OTEL_PHP_AUTOLOAD_ENABLED=true php-fpm
 Add the active trace id to your log fields (`'traceId' => Span::getCurrent()->getContext()->getTraceId()`)
 so each line links to its waterfall. See [tracing](tracing.md#correlating-logs-with-traces).
 
+## Bot Protection middleware
+
+The same package protects a PHP site with ZipLogger Bot Protection: it downloads the site's protection
+policy (rules and public keys) with a **`botprotect` key** and decides each request locally — allow,
+challenge (redirect to the verification page, or `401` JSON for APIs) or block (the block page, or `403`
+JSON). Verification tokens are ES256 signatures checked with `ext-openssl`; nothing on the request path
+waits for ZipLogger. The decision procedure is the one the Node.js, ASP.NET Core and WordPress middleware
+use, pinned by the same conformance vectors.
+
+The `botprotect` key is a server secret: keep it in the environment, never in a page. Browsers only use the
+public ingest key. Rules in **Monitor** mode never block or challenge; they record what they *would* have
+done, so start there.
+
+### Plain PHP (any front controller)
+
+```php
+// public/index.php, before the application runs
+require __DIR__ . '/../vendor/autoload.php';
+
+$guard = ZipLogger\BotProtection\Guard::fromGlobals([
+    'apiKey' => getenv('ZIPLOGGER_BOTPROTECT_KEY'),
+    'policyCachePath' => '/var/cache/app/zl-policy.json',
+]);
+if (!$guard->handle()) {
+    exit; // the guard answered: verification redirect, block page or JSON error
+}
+// $guard->decision() says what was decided (outcome, reason, rule)
+```
+
+### PSR-15 (Slim, Mezzio)
+
+Needs `psr/http-server-middleware` and any PSR-17 factory:
+
+```php
+use Nyholm\Psr7\Factory\Psr17Factory;   // or Slim\Psr7\Factory\..., Laminas\Diactoros\...
+use ZipLogger\BotProtection\Middleware;
+
+$factory = new Psr17Factory();
+$app->add(new Middleware(['apiKey' => getenv('ZIPLOGGER_BOTPROTECT_KEY')], $factory, $factory));
+// the decision: $request->getAttribute('zipLoggerProtection')
+```
+
+Add it last in Slim (Slim runs the last-added middleware first) so it runs before routing and sessions.
+
+### Laravel
+
+`bootstrap/app.php`; `prepend` makes it global and first, so its own responses skip sessions and cookie
+encryption:
+
+```php
+->withMiddleware(function (Middleware $middleware) {
+    $middleware->prepend(\ZipLogger\BotProtection\Laravel\ProtectRequests::class);
+})
+```
+
+Set `ZIPLOGGER_BOTPROTECT_KEY` (and optionally `ZIPLOGGER_ENDPOINT`, `ZIPLOGGER_BOTPROTECT_CACHE`), or put the
+options in `config/services.php` under `'ziplogger' => ['bot_protection' => [...]]`. The policy refresh and
+the report run in the middleware's `terminate()`, after the response was sent.
+
+### Symfony
+
+Either call the `Guard` in `public/index.php` before the kernel (above), or wrap `Middleware` with
+`symfony/psr-http-message-bridge`. The `Guard` is the simpler of the two.
+
+### Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `apiKey` | required | Key with the `botprotect` scope (secret) |
+| `endpoint` | `https://app.ziplogger.ai` | ZipLogger base URL |
+| `policyCachePath` | `sys_get_temp_dir()/ziplogger-bot-policy-<hash>.json` | Last good policy; state, lock and spool files sit beside it |
+| `failModeWithoutPolicy` | `open` | `closed` answers `503` + `Retry-After: 30` until a policy was ever loaded |
+| `alwaysAllowPaths` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Never evaluated |
+| `trustProxy` | `false` | `true` (one hop) or a hop count: read `X-Forwarded-For` from the right, `X-Forwarded-Proto`/`-Host` |
+| `verifyCrawlers` | `true` | Reverse + forward DNS for search-engine crawlers a rule lets through |
+| `diagnosticHeaders` | `false` | Adds `X-ZipLogger-Protection: <outcome>; <reason>` |
+| `logger` | `error_log()` | Any PSR-3 logger for warnings and errors |
+| `deferToShutdown` | `true` | Under PHP-FPM/LiteSpeed, refresh and report after the response |
+| `connectTimeout` / `timeout` | 2 s / 3 s | For the policy fetch and the report |
+| `kind`, `instanceId`, `now` | per entry point | Reported identity; `now` (Unix ms) pins the clock in tests |
+
+An address that can be read in more than one way (`%2F`, `..`, `;x=1`, `\`) is checked in every reading and the
+strictest answer applies; an exclusion or always-allow pattern counts only when it covers every reading. A file-type
+exclusion such as `/**.js` covers `GET` and `HEAD` only.
+
+`/index.php/checkout` comes under the rules for `/checkout`. A `POST` that asks for another method
+(`X-HTTP-Method-Override` header, `_method` field) also comes under the rules for that method.
+
+`Options::from([...])` or `new Options(apiKey: ...)` both work; an unknown key throws.
+
+### How it runs without a background thread
+
+PHP-FPM has no long-lived process, so the policy lives in the cache file (plus a small state file with the
+ETag and the time of the last successful fetch). When the policy is older than `refreshSeconds` (30 s by
+default), the one request that wins a non-blocking `flock` refreshes it with `If-None-Match` — after the
+response was sent under PHP-FPM (`fastcgi_finish_request`), inline elsewhere. The very first request with no
+cache fetches inline so protection starts at once. A failed refresh keeps the last good policy; verification
+counts as unavailable (each rule's fail mode applies) once 180 s pass without a successful refresh.
+
+Decisions are appended to a spool file and reported every 60 s by whichever request wins the report lock.
+Put `policyCachePath` in a local directory every worker of the site can write, one path per site. Without
+`ext-openssl` no token can be verified, so verification counts as unavailable.
+
 ## Troubleshooting
 
 | Symptom | Check |
@@ -446,3 +549,4 @@ so each line links to its waterfall. See [tracing](tracing.md#correlating-logs-w
 | `dropped()` climbing | Buffer full or endpoint unreachable. Verify the key, then raise `batchSize`. |
 | Every message is its own pattern | String interpolation instead of `{placeholders}`. |
 | `LogicException: requires monolog/monolog` | You referenced the Monolog handler without Monolog installed. `composer require monolog/monolog`. |
+| Bot Protection enforces nothing | The key needs the `botprotect` scope; the last error is in `<policyCachePath>.state.json` and in your error log. |

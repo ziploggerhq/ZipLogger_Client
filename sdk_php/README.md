@@ -2,7 +2,8 @@
 
 PHP SDK for [ZipLogger](https://ziplogger.ai) — a core client, a **Monolog** handler (Laravel,
 Symfony) and a **PSR-3** logger. Batching, retry with backoff (429-aware), drop-on-backpressure,
-automatic enrichment. PHP 8.1+, `ext-curl`, and `psr/log` as the only dependency.
+automatic enrichment. PHP 8.1+, `ext-curl`, and `psr/log` as the only dependency. Also: **Bot
+Protection** middleware for plain PHP, PSR-15 and Laravel.
 
 ```bash
 composer require ziplogger/ziplogger
@@ -111,6 +112,32 @@ Every entry is enriched with `environment` (`ZIPLOGGER_ENVIRONMENT`, `APP_ENV`),
 
 Methods: `log()`, `debug()`, `info()`, `warning()` / `warn()`, `error()`, `fatal()`, `flush()`,
 `close()`, `dropped()`, `pending()`, and `Client::mapLevel()`.
+
+## Bot Protection middleware
+
+Protects a site with ZipLogger Bot Protection: downloads the protection policy with a secret **`botprotect`**
+key and decides each request locally (allow, challenge, block). Tokens are verified with `ext-openssl`. Rules
+in Monitor mode never block; they only record what they would have done.
+
+```php
+// Plain PHP, or any framework's public/index.php
+$guard = ZipLogger\BotProtection\Guard::fromGlobals(['apiKey' => getenv('ZIPLOGGER_BOTPROTECT_KEY')]);
+if (!$guard->handle()) {
+    exit; // verification redirect, block page or JSON error already sent
+}
+
+// PSR-15 (Slim, Mezzio): needs psr/http-server-middleware and a PSR-17 factory
+$app->add(new ZipLogger\BotProtection\Middleware(['apiKey' => getenv('ZIPLOGGER_BOTPROTECT_KEY')], $psr17, $psr17));
+
+// Laravel, bootstrap/app.php (reads ZIPLOGGER_BOTPROTECT_KEY)
+->withMiddleware(fn (Middleware $m) => $m->prepend(ZipLogger\BotProtection\Laravel\ProtectRequests::class))
+```
+
+Options: `apiKey`, `endpoint`, `policyCachePath`, `failModeWithoutPolicy` (`open`/`closed`),
+`alwaysAllowPaths`, `trustProxy`, `verifyCrawlers`, `diagnosticHeaders`, `logger`. PHP-FPM has no background
+thread, so the policy lives in a cache file (default in `sys_get_temp_dir()`); when it is due, one request
+refreshes it (after the response under FPM) and one request sends the 60-second report. Details:
+[docs/php.md](../docs/php.md#bot-protection-middleware).
 
 Full guide, including Symfony, queue workers and WordPress: [docs/php.md](../docs/php.md).
 

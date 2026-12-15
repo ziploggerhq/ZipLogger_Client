@@ -216,6 +216,91 @@ use Rack::CommonLogger, device
 logger = Logger.new(Ziplogger::LogDevice.new(client))
 ```
 
+## Bot Protection middleware
+
+Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
+configure in ZipLogger (**Bot Protection** in the app). The browser SDK observes how a visitor
+behaves, ZipLogger scores it and issues a short-lived signed token, and this Rack middleware checks
+that token locally against your site's public keys. Nothing on the request path waits on ZipLogger.
+0.5.0 or newer; it is not loaded by `require "ziplogger"`, so opt in with
+`require "ziplogger/bot_protection"`.
+
+The key is a workspace key with the **`botprotect`** scope. It is a server secret: keep it in your
+environment or credentials, never in the browser (browsers only use the public ingest key).
+
+Rails, first in the stack so it sees every request:
+
+```ruby
+# config/application.rb
+require "ziplogger/bot_protection"
+
+module Shop
+  class Application < Rails::Application
+    config.middleware.insert_before 0, Ziplogger::BotProtection::Middleware,
+                                    api_key: ENV["ZIPLOGGER_BOTPROTECT_KEY"],
+                                    policy_cache_path: Rails.root.join("tmp/zl-policy.json").to_s
+  end
+end
+```
+
+Sinatra, Roda, Hanami or a plain `config.ru`:
+
+```ruby
+# config.ru
+require "ziplogger/bot_protection"
+
+use Ziplogger::BotProtection::Middleware,
+    api_key: ENV["ZIPLOGGER_BOTPROTECT_KEY"],
+    policy_cache_path: "/var/cache/myapp/zl-policy.json"   # keeps enforcing across a restart while ZipLogger is down
+run MyApp
+```
+
+- Rules, modes (Disabled / Monitor / Enforce), thresholds and exclusions all live in ZipLogger. The
+  middleware polls the policy on a background thread (ETag, every 30 s by default) and reports
+  aggregated decisions once a minute.
+- **Monitor** never blocks: it records what would have happened (`would_block`, `would_challenge`)
+  so you can check the impact before switching a rule to Enforce.
+- Browsers without a token are redirected to ZipLogger's verification page and come back with one,
+  which the middleware moves into an HttpOnly cookie. API calls get
+  `401 {"error":"bot_verification_required","verifyUrl":…}` with
+  `WWW-Authenticate: ZipLogger-Verification`; blocked requests get `403` (your block page for
+  browsers, JSON for APIs). Every response the middleware writes is `Cache-Control: no-store`.
+- A token only counts if it was signed for your workspace, site, user agent and (in the header) the
+  browser session, and it expires within minutes.
+- If the middleware itself fails while deciding, the request goes through and the error is
+  reported; your app's own exceptions pass through untouched.
+- The decision is in `env["ziplogger.bot_protection"]` for your app to read (`outcome`, `reason`,
+  `rule`).
+
+| Option | Default | Purpose |
+|---|---|---|
+| `api_key:` | required | Key with the `botprotect` scope (server secret) |
+| `endpoint:` | `https://app.ziplogger.ai` | ZipLogger base URL |
+| `policy_cache_path:` | none | Last good policy on disk (written atomically), enforced after a restart while ZipLogger is unreachable |
+| `fail_mode_without_policy:` | `:open` | `:closed` answers `503 {"error":"verification_unavailable"}` (with `Retry-After: 30`) until a policy was loaded. Each rule has its own fail mode for when ZipLogger is unreachable later |
+| `always_allow_paths:` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Never evaluated. Patterns like the rules' (`/status/**`); setting it replaces the defaults |
+| `trust_proxy:` | `false` | `true` behind one reverse proxy you control, or the number of proxies. The client IP is then read from the right of `X-Forwarded-For` (entries a client adds itself are never trusted), and the scheme and host from `X-Forwarded-Proto` / `X-Forwarded-Host` |
+| `verify_crawlers:` | `true` | Confirm declared search engines by reverse and forward DNS, only where a rule allows their category |
+| `diagnostic_headers:` | `false` | Adds `X-ZipLogger-Protection: <outcome>; <reason>` to every evaluated response |
+| `logger:` | `$stderr` | Anything with `warn` and `error`, for example `Rails.logger` |
+
+An address that can be read in more than one way (`%2F`, `..`, `;x=1`, `\`) is checked in every reading and the
+strictest answer applies; an exclusion or always-allow pattern counts only when it covers every reading. A file-type
+exclusion such as `/**.js` covers `GET` and `HEAD` only.
+
+A `POST` with an `X-HTTP-Method-Override` header also comes under the rules for the method it names. A form `POST`
+comes under the rules for `PUT`, `PATCH` and `DELETE` too, because Rails reads the real method from its `_method` field.
+
+Your own automation (CI checks, partners) can pass with an `X-ZipLogger-Automation` secret or from a
+trusted network, configured under **Bot Protection → Trusted automation**.
+
+**Puma, Unicorn, Passenger.** The policy thread does not survive a fork. The middleware notices the
+new process id on a worker's first request and starts that worker's own thread (each worker polls
+and reports as its own instance), so `preload_app!` needs no `on_worker_boot` hook. A worker that exits takes at most a minute of
+unreported counters with it.
+
+Setup steps with your own site and key are in the app under **Bot Protection → Setup**.
+
 ## Severity mapping
 
 | `::Logger` level | ZipLogger severity |
@@ -328,3 +413,4 @@ See [tracing](tracing.md#correlating-logs-with-traces).
 | `stackTrace` empty | Pass the exception object (`logger.error(e)`), not `e.message`. |
 | `client.dropped` climbing | Queue full or endpoint unreachable. Check the key, then raise `batch_size`. |
 | Every message is its own pattern | String interpolation in the message. Move the variable parts into fields. |
+| Bot Protection enforces nothing | `ZIPLOGGER_BOTPROTECT_KEY` is not set in that environment (a warning says so at boot), or the key lacks the `botprotect` scope (the policy fetch answers 401). Set `diagnostic_headers: true` to see each decision. |

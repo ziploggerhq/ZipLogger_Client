@@ -277,6 +277,112 @@ logger.Error("payment failed", "err", err, "traceId", sc.TraceID().String())
 
 See [tracing](tracing.md).
 
+## Bot Protection middleware
+
+Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
+configure in ZipLogger (**Bot Protection** in the app). The browser SDK observes how a visitor behaves;
+ZipLogger scores it and issues a short-lived signed verification token (ES256); this middleware checks
+that token locally against your site's public keys. Nothing on the request path waits on ZipLogger.
+Standard library only, Go 1.21 or newer.
+
+```go
+import "github.com/ziploggerhq/ZipLogger_Client/sdk_go/botprotection"
+```
+
+The key is a workspace key with the `botprotect` scope. It is a server secret: keep it out of
+client code and out of your repository.
+
+### net/http
+
+```go
+bp, err := botprotection.New(botprotection.Options{
+    APIKey:          os.Getenv("ZIPLOGGER_BOTPROTECT_KEY"),
+    PolicyCachePath: "/var/cache/myapp/zl-policy.json", // keeps enforcing across a restart while ZipLogger is down
+})
+if err != nil { panic(err) }       // only for an invalid option value
+defer bp.Close(context.Background()) // stops polling, sends the last report
+
+mux := http.NewServeMux()
+mux.HandleFunc("/checkout/", checkout)
+http.ListenAndServe(":8080", bp.Middleware(mux))
+```
+
+`New` starts fetching the policy in the background. Until the first fetch finishes, the
+`FailModeWithoutPolicy` (or a cached policy) applies; wait on `<-bp.Ready()` if you would rather not
+serve before then.
+
+### chi, gorilla/mux, echo and gin
+
+```go
+r := chi.NewRouter()
+r.Use(bp.Middleware)
+```
+
+gorilla/mux is the same: `r.Use(bp.Middleware)`. echo takes it as `e.Use(echo.WrapMiddleware(bp.Middleware))`.
+gin has no wrapper for `func(http.Handler) http.Handler`, so use a small adapter:
+
+```go
+func BotProtection(bp *botprotection.Protection) gin.HandlerFunc {
+    return func(c *gin.Context) {
+        passed := false
+        bp.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            passed = true
+            c.Request = r
+            c.Next()
+        })).ServeHTTP(c.Writer, c.Request)
+        if !passed { c.Abort() }
+    }
+}
+```
+
+The middleware reads the raw request target (`r.RequestURI`), so a router's mount point or
+`http.StripPrefix` does not change which rule applies. The decision is on the request context:
+`d, ok := botprotection.DecisionFromContext(r.Context())`.
+
+### What visitors see
+
+- **Monitor** rules never block or challenge: they record `would_block` / `would_challenge`, so you can
+  check the impact before you enforce.
+- A browser without a valid token (GET, `Accept: text/html`) is redirected to ZipLogger's verification
+  page and comes back with a token, which the middleware moves into an `HttpOnly`, `SameSite=Lax`
+  cookie before reloading the clean URL. Only a human token is ever stored that way.
+- Other requests get `401 {"error":"bot_verification_required","verifyUrl":…}` with
+  `WWW-Authenticate: ZipLogger-Verification`.
+- Bots get `403`: your block page for browsers, `{"error":"automated_traffic_blocked"}` for APIs.
+- A client-supplied score is never trusted: only a token signed for your workspace, site, browser
+  session and user agent counts, and it expires within minutes.
+- Your own automation (CI checks, partners) passes with an `X-ZipLogger-Automation` secret or from a
+  trusted network, configured under **Bot Protection → Trusted automation**.
+
+The middleware never takes your site down: any panic while it evaluates a request is recovered, logged,
+reported to ZipLogger, and the request goes through. A panic in your own handler is not touched.
+
+### Bot Protection options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `APIKey` | required | Key with the `botprotect` scope. Without it a warning is logged and nothing is enforced |
+| `Endpoint` | `https://app.ziplogger.ai` | ZipLogger origin |
+| `PolicyCachePath` | none | File for the last good policy (written atomically), loaded at start |
+| `FailModeWithoutPolicy` | `open` | `closed` answers 503 `verification_unavailable` (`Retry-After: 30`) until a policy is loaded |
+| `AlwaysAllowPaths` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Never evaluated. An empty non-nil slice means none |
+| `DisableCrawlerVerification` | `false` | Turns off the reverse + forward DNS check of declared crawlers |
+| `DiagnosticHeaders` | `false` | Adds `X-ZipLogger-Protection: <outcome>; <reason>` |
+| `TrustProxyHops` | `0` | Proxies you control in front of the app. 0: the client IP is the socket address. n: read `X-Forwarded-For` n entries from the right, and trust `X-Forwarded-Proto` / `X-Forwarded-Host` |
+| `Logger` | `slog.Default()` | Warnings and errors |
+| `HTTPClient` | default client | Proxies, custom TLS, tests. Each request is bounded at 10 s |
+
+An address that can be read in more than one way (`%2F`, `..`, `;x=1`, `\`) is checked in every reading and the
+strictest answer applies; an exclusion or always-allow pattern counts only when it covers every reading. A file-type
+exclusion such as `/**.js` covers `GET` and `HEAD` only.
+
+A `POST` with an `X-HTTP-Method-Override` header also comes under the rules for the method it names. A `_method` form
+field is not read: if your app honours it, let the rule cover `POST` as well.
+
+Each rule also has its own fail mode for when ZipLogger becomes unreachable later: verification counts
+as unavailable when the policy has not been confirmed for `unavailableAfterSeconds` (180 s by default).
+Setup steps with your own site and key are in the app under **Bot Protection → Setup**.
+
 ## Troubleshooting
 
 | Symptom | Check |

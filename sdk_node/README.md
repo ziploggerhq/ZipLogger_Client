@@ -93,6 +93,11 @@ app.use(botProtection({
 - Behind a reverse proxy you control, set `trustProxy: true` (one proxy) or the number of proxies in front
   of the app, so the client IP and scheme come from `X-Forwarded-*`. The IP is read from the right of
   `X-Forwarded-For`; entries a client adds itself are never trusted.
+- An address that can be read in more than one way (`%2F`, `..`, `;x=1`, `\`) is checked in every reading and the
+  strictest answer applies; an exclusion or always-allow pattern counts only when it covers every reading. A file-type
+  exclusion such as `/**.js` covers `GET` and `HEAD` only.
+- A `POST` with an `X-HTTP-Method-Override` header also comes under the rules for the method it names. A `_method` form
+  field is not read: if your app honours it, let the rule cover `POST` as well.
 - Your own automation (CI checks, partners) can pass with an `X-ZipLogger-Automation` secret or from a
   trusted network, configured under **Bot Protection → Trusted automation**.
 

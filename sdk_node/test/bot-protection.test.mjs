@@ -28,6 +28,18 @@ test('conformance: pattern matching', () => {
   for (const c of vectors.matches) assert.equal(bp.matchesPattern(c.pattern, c.path), c.matches, `${c.pattern} ~ ${c.path}`);
 });
 
+test('conformance: readings of a path', () => {
+  for (const c of vectors.views) {
+    const views = bp.pathViews(...c.targets);
+    assert.deepEqual(views.all, c.views, `views ${JSON.stringify(c.targets)}`);
+    assert.equal(views.truncated, c.truncated, `truncated ${JSON.stringify(c.targets)}`);
+  }
+});
+
+test('conformance: file-type patterns', () => {
+  for (const c of vectors.fileTypes) assert.equal(bp.isFileType(c.pattern), c.fileType, c.pattern);
+});
+
 test('conformance: declared bot identification', () => {
   for (const c of vectors.identify) assert.equal(bp.identifyBot(c.userAgent)?.category ?? null, c.category ?? null, c.userAgent);
 });
@@ -42,7 +54,7 @@ test('conformance: token validation', () => {
 test('conformance: decisions', () => {
   for (const v of vectors.decisions) {
     const r = v.request;
-    const d = bp.evaluate(policy, { method: r.method, path: r.path, userAgent: r.userAgent, clientIp: r.clientIp, token: tok(r.token),
+    const d = bp.evaluate(policy, { method: r.method, path: r.path, otherPaths: r.otherPaths, otherMethods: r.otherMethods, userAgent: r.userAgent, clientIp: r.clientIp, token: tok(r.token),
       sessionId: r.sessionId, automationSecret: r.automationSecret }, NOW, v.verificationAvailable ?? true, v.verifiedCrawlerCategory ?? null);
     const got = `${d.action} ${d.outcome} ${d.reason} ${d.rule?.id ?? '-'}`;
     const want = `${v.expect.action} ${v.expect.outcome} ${v.expect.reason} ${v.expect.rule ?? '-'}`;
@@ -145,6 +157,47 @@ test('middleware: fetches the policy with the botprotect key and enforces it loc
   assert.equal(s.mw.client.policy.version, policy.version);
 });
 
+// fetch() tidies a URL before sending it, so the odd spellings go through http.request as written.
+function raw(url, target, { method = 'GET', headers = {} } = {}) {
+  const { hostname, port } = new URL(url);
+  return new Promise((resolve, reject) => {
+    http.request({ hostname, port, path: target, method, headers: { 'user-agent': UA, ...headers } }, (res) => {
+      res.resume();
+      res.on('end', () => resolve({ status: res.statusCode, protection: res.headers['x-ziplogger-protection'] }));
+    }).on('error', reject).end();
+  });
+}
+
+test('middleware: another spelling of a path does not get around a rule', async (t) => {
+  const zl = await fakeZipLogger();
+  const s = await site({ endpoint: zl.url });
+  t.after(() => { s.server.close(); zl.server.close(); s.mw.close(); });
+
+  for (const target of ['/checkout%2Fpay', '/assets/..%2Fcheckout%2Fpay', '/checkout;x=1/pay', '/health/../checkout/pay', '/health/..%2fcheckout/pay',
+    'http://shop.example/checkout/pay', '/assets/' + 'a'.repeat(2100)]) {
+    const r = await raw(s.url, target);
+    assert.ok(r.status === 401 || r.status === 403, `${target.slice(0, 60)}: ${r.status}`);
+  }
+  assert.equal((await raw(s.url, '/health')).protection, undefined);
+  assert.equal((await raw(s.url, '/assets/app.js')).protection, 'allowed; excluded');
+  assert.equal((await raw(s.url, '/checkout/pay.js', { method: 'POST' })).status, 401);
+});
+
+test('middleware: a method override is judged as the method it asks for', async (t) => {
+  const zl = await fakeZipLogger();
+  const s = await site({ endpoint: zl.url });
+  t.after(() => { s.server.close(); zl.server.close(); s.mw.close(); });
+
+  assert.equal((await raw(s.url, '/reports/q4', { method: 'POST' })).status, 200);
+  assert.equal((await raw(s.url, '/reports/q4', { method: 'POST', headers: { 'x-http-method-override': 'GET' } })).status, 401);
+});
+
+test('a sampled path never ends in half a character', () => {
+  const r = new bp.DecisionRecorder();
+  r.record({ rule: null, outcome: 'blocked', reason: 'bot', tokenStatus: 'missing', claims: null, normalizedPath: '/' + 'a'.repeat(254) + '\u{1F600}' }, 'GET', NOW);
+  assert.equal(r.drain().samples[0].path, '/' + 'a'.repeat(254));
+});
+
 test('middleware: the verification return moves the token into an HttpOnly cookie', async (t) => {
   const zl = await fakeZipLogger();
   const s = await site({ endpoint: zl.url });
@@ -234,6 +287,17 @@ test('crawler verification needs reverse and forward DNS to agree', async () => 
   assert.equal(await noForward.verify(googlebot, '1.2.3.4'), null);
   const unverifiable = new bp.CrawlerVerifier({ reverse: async () => { throw new Error('should not be called'); } });
   assert.equal(await unverifiable.verify('GPTBot/1.0', '1.2.3.4'), null);
+});
+
+test('a DNS failure is asked again after a minute', async () => {
+  let now = 0;
+  let down = true;
+  const v = new bp.CrawlerVerifier({ reverse: async () => { if (down) throw new Error('resolver down'); return ['crawl.googlebot.com']; }, lookup: async () => [{ address: '66.249.66.1' }], now: () => now });
+  assert.equal(await v.verify('Googlebot/2.1', '66.249.66.1'), null);
+  down = false;
+  assert.equal(await v.verify('Googlebot/2.1', '66.249.66.1'), null, 'remembered for a minute');
+  now += 61_000;
+  assert.equal(await v.verify('Googlebot/2.1', '66.249.66.1'), 'search_engine');
 });
 
 test('the token binding hash matches the .NET implementation', () => {

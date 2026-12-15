@@ -8,13 +8,13 @@ to your dependency tree and cannot conflict with your logging stack.
 <dependency>
   <groupId>dev.ziplogger</groupId>
   <artifactId>ziplogger</artifactId>
-  <version>0.4.0</version>
+  <version>0.5.0</version>
 </dependency>
 ```
 
 ```kotlin
 // Gradle
-implementation("dev.ziplogger:ziplogger:0.4.0")
+implementation("dev.ziplogger:ziplogger:0.5.0")
 ```
 
 ## Direct client
@@ -251,6 +251,106 @@ java -javaagent:opentelemetry-javaagent.jar \
 The agent also injects `trace_id` into MDC, so an appender that maps MDC into fields (see above)
 gives you trace-linked logs for free. See [tracing](tracing.md).
 
+## Bot Protection middleware
+
+`ZipLoggerBotProtectionFilter` blocks or challenges automated traffic on the paths you choose, using the rules you
+configure in ZipLogger (**Bot Protection** in the app). It is a Jakarta Servlet filter, so it covers Spring Boot 3, Tomcat 10+, and Jetty 11+. It ships in the same artifact
+(0.5.0 and later). `jakarta.servlet-api` is a `provided`, optional dependency, so the logging client still adds
+nothing to your dependency tree.
+
+The filter downloads your site's protection policy (rules and public keys) and keeps it current. Each request is
+decided locally by checking the visitor's short-lived verification token against those keys, so nothing on the
+request path waits on ZipLogger. Counters and samples are reported about once a minute. Tokens are never reported.
+
+The key is a **server secret with the `botprotect` scope**. It is not your ingestion key, and it must never reach a
+browser. Keep it in an environment variable or your secret store.
+
+### Plain Servlet (no web.xml)
+
+```java
+@WebListener
+public class BotProtectionSetup implements ServletContextListener {
+    @Override public void contextInitialized(ServletContextEvent event) {
+        var options = BotProtectionOptions.builder()
+            .apiKey(System.getenv("ZIPLOGGER_BOTPROTECT_KEY"))
+            .policyCachePath("/var/cache/orders-api/ziplogger-policy.json")
+            .build();
+        event.getServletContext()
+            .addFilter("ziplogger-bot-protection", new ZipLoggerBotProtectionFilter(options))
+            .addMappingForUrlPatterns(EnumSet.of(DispatcherType.REQUEST), false, "/*");
+    }
+}
+```
+
+The container calls `destroy()` on shutdown, which stops polling and sends a final report.
+
+### Spring Boot
+
+```java
+@Configuration
+public class BotProtectionConfig {
+    @Bean
+    FilterRegistrationBean<ZipLoggerBotProtectionFilter> zipLoggerBotProtection(
+            @Value("${ziplogger.botprotect-key}") String apiKey) {
+        var options = BotProtectionOptions.builder()
+            .apiKey(apiKey)
+            .policyCachePath("/var/cache/orders-api/ziplogger-policy.json")
+            .build();
+        var registration = new FilterRegistrationBean<>(new ZipLoggerBotProtectionFilter(options));
+        registration.addUrlPatterns("/*");
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 10);
+        return registration;
+    }
+}
+```
+
+Register the filter only through the `FilterRegistrationBean`. If you also declare the filter itself as a `@Bean`,
+Spring Boot registers it a second time.
+
+### Options
+
+| Option | Default | Purpose |
+|---|---|---|
+| `apiKey` | required | Key with the `botprotect` scope, sent as `X-Api-Key`. Without it nothing is enforced and a warning is logged |
+| `endpoint` | `https://app.ziplogger.ai` | ZipLogger base URL |
+| `policyCachePath` | none | File for the last good policy, written atomically. After a restart while ZipLogger is unreachable, the cached policy is still enforced |
+| `failModeWithoutPolicy` | `open` | Before any policy has ever loaded: `open` lets requests through, `closed` answers 503 with `Retry-After: 30` |
+| `alwaysAllowPaths` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Patterns that are never evaluated |
+| `verifyCrawlers` | `true` | Reverse and forward DNS check of a crawler that claims to be, say, Googlebot. Runs only when the matching rule allows a crawler category. 1.5 s timeout, cached |
+| `diagnosticHeaders` | `false` | Adds `X-ZipLogger-Protection: <outcome>; <reason>` to evaluated responses |
+| `trustProxy` | `false` | `true` behind one proxy you control, or the number of hops. `X-Forwarded-For` is read from the right, and `X-Forwarded-Proto` and `X-Forwarded-Host` are honoured |
+| `kind`, `instanceId` | `java-servlet`, host name plus a random suffix | Labels in reports |
+| `logger` | JUL logger `dev.ziplogger.botprotection` | Where warnings and errors go |
+
+An address that can be read in more than one way (`%2F`, `..`, `;x=1`, `\`) is checked in every reading and the
+strictest answer applies; an exclusion or always-allow pattern counts only when it covers every reading. A file-type
+exclusion such as `/**.js` covers `GET` and `HEAD` only.
+
+A `POST` with an `X-HTTP-Method-Override` header also comes under the rules for the method it names. A `_method` form
+field is not read: if your app honours it, let the rule cover `POST` as well.
+
+Leave `trustProxy` off when the container already resolves the client address, for example with
+`server.forward-headers-strategy=native` or Tomcat's `RemoteIpValve`.
+
+### What visitors see
+
+- **Allowed:** the request continues. The decision is on the request attribute `zipLoggerProtection`.
+- **Challenged:** a browser `GET` to a page rule is redirected (302) to the verification page, which sends the
+  visitor back with a token in the URL. The filter moves that token into an `HttpOnly`, `SameSite=Lax` cookie
+  (`Secure` over https) and redirects to the clean URL. API rules and non-browser requests get `401` JSON with a
+  `WWW-Authenticate: ZipLogger-Verification` header and the `verifyUrl`.
+- **Blocked:** browsers get your block page (`403`, served with a strict Content-Security-Policy). API rules and
+  other clients get `403` JSON.
+
+Rules in **monitor mode never block or challenge**. They only record what they would have done
+(`would_block`, `would_challenge`), so you can watch a rule before you enforce it. If ZipLogger is unreachable,
+the last known policy stays in force and each rule's own fail mode applies to unverified visitors. Any error inside
+the filter is logged and reported, and the request is let through: a bug in protection never takes your site down.
+
+CI jobs and uptime probes can skip verification by sending the `X-ZipLogger-Automation` secret, or from a trusted
+network, configured under **Bot Protection → Trusted automation**. Setup steps with your own site and key are in the
+app under **Bot Protection → Setup**.
+
 ## Troubleshooting
 
 | Symptom | Check |
@@ -261,3 +361,4 @@ gives you trace-linked logs for free. See [tracing](tracing.md).
 | Nothing arrives from Spring Boot | Boot routes through Logback, not JUL. Use the appender, or add the JUL sink binding. |
 | MDC values missing | JUL has no MDC. Map it in a Logback or Log4j2 appender. |
 | `client.dropped()` climbing | Queue full or endpoint unreachable. Verify the key, then raise `batchSize`. |
+| Bot Protection enforces nothing | The key is not set (a warning is logged at startup), or it lacks the `botprotect` scope (the policy fetch answers 401). Set `diagnosticHeaders(true)` to see each decision. |

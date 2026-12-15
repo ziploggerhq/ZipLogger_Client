@@ -7,8 +7,9 @@ namespace ZipLogger\Tests\Support;
 use RuntimeException;
 
 /**
- * Starts `php -S` with tests/stub/server.php as the router script, in a fresh temp directory,
- * and reads back what it recorded.
+ * Starts `php -S` with a router script from tests/stub (server.php, the ingestion stub, by default;
+ * bot-server.php for the fake Bot Protection API), in a fresh temp directory, and reads back what it
+ * recorded.
  */
 final class StubServer
 {
@@ -17,7 +18,7 @@ final class StubServer
     private string $dir;
     private int $port;
 
-    public function __construct()
+    public function __construct(string $router = 'server.php')
     {
         $this->dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ziplogger-stub-' . bin2hex(random_bytes(4));
         if (!mkdir($this->dir, 0777, true) && !is_dir($this->dir)) {
@@ -32,7 +33,7 @@ final class StubServer
             1 => ['file', $this->dir . DIRECTORY_SEPARATOR . 'server.log', 'a'],
             2 => ['file', $this->dir . DIRECTORY_SEPARATOR . 'server.log', 'a'],
         ];
-        $command = [PHP_BINARY, '-S', '127.0.0.1:' . $this->port, dirname(__DIR__) . '/stub/server.php'];
+        $command = [PHP_BINARY, '-S', '127.0.0.1:' . $this->port, dirname(__DIR__) . '/stub/' . $router];
         $env = getenv();
         $env['ZL_STUB_DIR'] = $this->dir;
 
@@ -59,6 +60,23 @@ final class StubServer
         }
         $this->stop();
         throw new RuntimeException('php -S did not start listening on port ' . $this->port . ': ' . $this->serverLog());
+    }
+
+    /** The directory the router reads its scripted answers from and writes its records to. */
+    public function dir(): string
+    {
+        return $this->dir;
+    }
+
+    /** Write (or with null, remove) a file in the stub's directory, e.g. a scripted status. */
+    public function setFile(string $name, ?string $contents): void
+    {
+        $file = $this->dir . DIRECTORY_SEPARATOR . $name;
+        if ($contents === null) {
+            @unlink($file);
+        } else {
+            file_put_contents($file, $contents);
+        }
     }
 
     public function url(): string

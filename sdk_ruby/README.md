@@ -47,6 +47,37 @@ client.log(severity: :warn, message: "Stock low", fields: { sku: "KEN-AA-250" },
 client.close        # flush on shutdown (also installed as an at_exit hook)
 ```
 
+## Bot Protection (Rack middleware)
+
+Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
+configure in ZipLogger (**Bot Protection** in the app). ZipLogger issues a short-lived signed token
+to verified visitors; this middleware checks it locally against your site's public keys. Nothing on
+the request path waits on ZipLogger. Opt in with `require "ziplogger/bot_protection"` (it is not
+loaded by `require "ziplogger"`).
+
+```ruby
+# Rails: config/application.rb (require at the top, the line inside class Application)
+require "ziplogger/bot_protection"
+config.middleware.insert_before 0, Ziplogger::BotProtection::Middleware,
+                                api_key: ENV["ZIPLOGGER_BOTPROTECT_KEY"],   # "botprotect" scope: server secret
+                                policy_cache_path: Rails.root.join("tmp/zl-policy.json").to_s
+
+# Sinatra / config.ru
+use Ziplogger::BotProtection::Middleware, api_key: ENV["ZIPLOGGER_BOTPROTECT_KEY"],
+                                          policy_cache_path: "/var/cache/myapp/zl-policy.json"
+```
+
+- The key needs the `botprotect` scope and stays on the server; browsers only use the public ingest key.
+- **Monitor** rules never block: they record what would have happened. **Enforce** rules redirect
+  browsers to verification (APIs get `401` JSON) and block bots with `403` (your block page, or JSON).
+- `fail_mode_without_policy: :closed` answers `503` until a policy was loaded; `trust_proxy: true`
+  (or the number of proxies) reads the client IP from the right of `X-Forwarded-For`;
+  `diagnostic_headers: true` adds `X-ZipLogger-Protection`; `always_allow_paths:` defaults to
+  `/health`, `/healthz`, `/favicon.ico`, `/robots.txt`.
+- Puma cluster mode and Unicorn: each forked worker starts its own policy thread on its first request.
+
+Every option is in [docs/ruby.md](../docs/ruby.md#bot-protection-middleware).
+
 ## Behavior
 
 A logging call never blocks and never raises. Entries buffer in a bounded queue (default

@@ -6,11 +6,11 @@
 
   <groupId>dev.ziplogger</groupId>
   <artifactId>ziplogger</artifactId>
-  <version>0.4.0</version>
+  <version>0.5.0</version>
   <packaging>jar</packaging>
 
   <name>ziplogger</name>
-  <description>ZipLogger Java SDK: JDK-only client with a java.util.logging handler. Batching, retries, backpressure, automatic enrichment.</description>
+  <description>ZipLogger Java SDK: JDK-only client with a java.util.logging handler (batching, retries, backpressure, automatic enrichment), plus an optional Jakarta Servlet filter for ZipLogger Bot Protection.</description>
   <url>https://ziplogger.ai</url>
 
   <licenses>
@@ -41,6 +41,15 @@
   </properties>
 
   <dependencies>
+    <!-- Only the Bot Protection filter (dev.ziplogger.botprotection) uses it, and the servlet container provides
+         it at runtime: the logging client keeps zero runtime dependencies. -->
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <version>6.0.0</version>
+      <scope>provided</scope>
+      <optional>true</optional>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

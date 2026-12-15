@@ -12,7 +12,8 @@ Gem::Specification.new do |spec|
   spec.description = "Ruby client and ::Logger for ZipLogger (https://ziplogger.ai). A logging call never " \
                      "blocks and never raises: entries buffer in a bounded queue and ship as NDJSON batches " \
                      "with retry and backoff (429-aware), drop-on-backpressure, and automatic enrichment " \
-                     "(source, release, commit SHA, environment, hostname). Standard library only."
+                     "(source, release, commit SHA, environment, hostname). Optional Rack middleware for " \
+                     "ZipLogger Bot Protection (require \"ziplogger/bot_protection\"). Standard library only."
   spec.homepage = "https://ziplogger.ai"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.0"
@@ -29,5 +30,6 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*.rb"] + %w[README.md LICENSE CHANGELOG.md]
   spec.require_paths = ["lib"]
 
-  # Standard library only: net/http, json, socket, logger. No runtime dependencies.
+  # Standard library only: net/http, json, socket, logger (and openssl, resolv, ipaddr for Bot
+  # Protection). No runtime dependencies; the Bot Protection middleware does not need the rack gem.
 end

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- `Ziplogger::BotProtection::Middleware`: Rack middleware (Rails, Sinatra, plain `config.ru`) that
+  enforces ZipLogger Bot Protection rules locally. Downloads the site's policy with a `botprotect`
+  key (ETag polling, last good policy cached on disk), verifies ES256 verification tokens, redirects
+  browsers to verification or answers `401` JSON, blocks with the block page or `403` JSON, never
+  blocks in Monitor mode, and reports counters and samples every minute. Opt in with
+  `require "ziplogger/bot_protection"`; `require "ziplogger"` does not load it. Standard library
+  only, no dependency on the `rack` gem; Rack 2 and Rack 3. A forked worker starts its own policy
+  thread. Every way a path can be read is checked and the strictest answer applies. Passes the shared
+  Bot Protection conformance vectors.
+
 ## 0.4.0
 
 First release of the Ruby SDK, versioned in step with the other ZipLogger SDKs.

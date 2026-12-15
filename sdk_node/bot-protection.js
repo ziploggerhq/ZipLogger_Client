@@ -7,8 +7,8 @@
  * `botprotect` API key and keeps current. Nothing on the request path waits on ZipLogger.
  *
  * The rules (path normalisation, pattern matching, rule priority, token validation, the decision) are
- * the same as the ASP.NET Core and WordPress implementations; test/bot-protection-conformance.json pins
- * them across all three.
+ * the same in every implementation (ASP.NET Core, WordPress, and this repository's Python, Java, Go, PHP
+ * and Ruby SDKs); test/bot-protection-conformance.json, byte-identical in each, pins them.
  */
 const crypto = require('node:crypto');
 const dns = require('node:dns').promises;
@@ -28,38 +28,132 @@ const AUTOMATION_HEADER = 'x-ziplogger-automation';
 // ---------------------------------------------------------------------------------------------
 // Paths and patterns
 
-function isHex(c) { return /^[0-9a-fA-F]$/.test(c); }
-function isUnreserved(ch) { return /^[A-Za-z0-9\-._~]$/.test(ch); }
+/**
+ * Paths are read up to this many characters (query string not counted). A longer one is not matched against patterns:
+ * it is never excluded and every rule applies to it.
+ */
+const MAX_PATH_LENGTH = 2048;
+
+/** The byte written as a percent-escape at `at`, or -1. */
+function escapeAt(text, at) {
+  if (at + 2 >= text.length || text[at] !== '%') return -1;
+  const hex = text.slice(at + 1, at + 3);
+  return /^[0-9a-fA-F]{2}$/.test(hex) ? parseInt(hex, 16) : -1;
+}
+
+function escapeByte(b) { return '%' + (b < 16 ? '0' : '') + b.toString(16); }
+function isControl(b) { return b < 0x20 || b === 0x7f; }
+function lowerAscii(text) { return text.replace(/[A-Z]/g, (c) => c.toLowerCase()); }
+
+/** Removes `scheme://authority` from an absolute-form request target. What is left starts with `/`. */
+function stripOrigin(target) {
+  const m = /^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/?#\\]*/.exec(target);
+  if (m) target = target.slice(m[0].length);
+  return target[0] === '/' || target[0] === '\\' ? target : '/' + target;
+}
 
 /**
- * Normalises a request path: decodes percent-encoded unreserved characters, keeps every other escape
- * (an encoded slash is never a separator), lower-cases, turns `\` into `/`, collapses repeated
- * slashes, resolves `.` and `..`, drops the query string and a trailing slash. Never empty.
+ * Percent-decodes and lower-cases ASCII letters. Stays an escape (lower-case hex): a byte sequence that is not valid
+ * UTF-8, `%2F %5C %25` when `keepSeparators`, and `%2A` (a star is the wildcard only when written bare in a pattern; in
+ * a path it is `%2a`). A control character becomes an escape, or is dropped.
  */
-function normalizePath(path) {
-  if (!path) return '/';
-  const q = path.search(/[?#]/);
-  if (q >= 0) path = path.slice(0, q);
-  let decoded = '';
-  for (let i = 0; i < path.length; i++) {
-    const c = path[i];
-    if (c === '%' && i + 2 < path.length && isHex(path[i + 1]) && isHex(path[i + 2])) {
-      const ch = String.fromCharCode(parseInt(path.substr(i + 1, 2), 16));
-      if (isUnreserved(ch)) decoded += ch.toLowerCase();
-      else decoded += '%' + path[i + 1].toLowerCase() + path[i + 2].toLowerCase();
+function decodePath(text, keepSeparators, keepControls, isPattern) {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    const b = escapeAt(text, i);
+    if (b < 0) {
+      const code = text.charCodeAt(i);
+      if (isControl(code)) { if (keepControls) out += escapeByte(code); }
+      else if (c === '*' && !isPattern) out += '%2a';
+      else out += c;
+      continue;
+    }
+    if (b < 0x80) {
+      if (isControl(b)) { if (keepControls) out += escapeByte(b); }
+      else if ((keepSeparators && (b === 0x2f || b === 0x5c || b === 0x25)) || b === 0x2a) out += escapeByte(b);
+      else out += String.fromCharCode(b);
       i += 2;
       continue;
     }
-    decoded += c === '\\' ? '/' : c.toLowerCase();
+    // A UTF-8 sequence written as consecutive escapes becomes its character; anything else stays as it is.
+    const length = b >= 0xc2 && b <= 0xdf ? 2 : b >= 0xe0 && b <= 0xef ? 3 : b >= 0xf0 && b <= 0xf4 ? 4 : 0;
+    let code = length === 2 ? b & 0x1f : length === 3 ? b & 0x0f : b & 0x07;
+    let ok = length > 0;
+    for (let k = 1; ok && k < length; k++) {
+      const next = escapeAt(text, i + 3 * k);
+      ok = next >= 0 && (next & 0xc0) === 0x80;
+      code = (code << 6) | (next & 0x3f);
+    }
+    ok = ok && code >= (length === 2 ? 0x80 : length === 3 ? 0x800 : 0x10000) && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+    if (!ok) { out += escapeByte(b); i += 2; continue; }
+    out += String.fromCodePoint(code);
+    i += 3 * length - 1;
   }
+  return lowerAscii(out);
+}
+
+function pathView(path, cutFragment, keepParameters, backslashSeparates, resolveDots, keepSeparators, keepControls) {
+  if (cutFragment) path = path.split('#', 1)[0];
+  let text = decodePath(path, keepSeparators, keepControls, false);
+  if (backslashSeparates) text = text.replace(/\\/g, '/');
   const segments = [];
-  for (const seg of decoded.split('/')) {
-    if (seg.length === 0 || seg === '.') continue;
-    if (seg === '..') { segments.pop(); continue; }
+  for (let seg of text.split('/')) {
+    if (!keepParameters) seg = seg.split(';', 1)[0];
+    if (seg.length === 0) continue;
+    if (resolveDots) {
+      if (seg === '.') continue;
+      if (seg === '..') { segments.pop(); continue; }
+    }
     segments.push(seg);
   }
   return '/' + segments.join('/');
 }
+
+/**
+ * Every distinct reading of a request's path, the canonical one first: `{ all, truncated }`.
+ *
+ * The middleware cannot know how the application's router reads an unusual path: whether `%2F` separates segments,
+ * whether `..` is resolved, whether `;x=1` is dropped, whether `\` is a slash, whether `#` ends the path. Each
+ * choice is a reading. A rule applies when it matches any reading; an exclusion only when it covers every one, so
+ * writing a path differently can only bring a request under more protection. An ordinary path has one reading.
+ * Each target is the request target or path as some layer saw it.
+ */
+function pathViews(...targets) {
+  const all = [];
+  let truncated = false;
+  const both = [true, false];
+  const once = [true];
+  for (const target of targets) {
+    if (target === null || target === undefined) continue;
+    let path = stripOrigin(String(target)).split('?', 1)[0];
+    if (path.length > MAX_PATH_LENGTH) { truncated = true; path = path.slice(0, MAX_PATH_LENGTH); }
+    // A choice is only tried when the path has the character it is about: otherwise both give the same reading.
+    const choices = [
+      path.includes('#'), /;|%3b/i.test(path), /\\|%5c/i.test(path), /\.|%2e/i.test(path),
+      /%2f|%5c|%25/i.test(path), /[\x00-\x1f\x7f]|%[01][0-9a-f]|%7f/i.test(path),
+    ].map((present) => (present ? both : once));
+    for (const a of choices[0]) for (const b of choices[1]) for (const c of choices[2])
+      for (const d of choices[3]) for (const e of choices[4]) for (const f of choices[5]) {
+        const view = pathView(path, a, b, c, d, e, f);
+        if (!all.includes(view)) all.push(view);
+      }
+  }
+  if (all.length === 0) all.push('/');
+  return { all, truncated };
+}
+
+/** The canonical reading of a path: what is recorded and reported. Never empty. */
+function normalizePath(path) { return pathViews(path).all[0]; }
+
+/**
+ * A pattern that names a file type: its last segment is only wildcards and extensions (a `*.js` anywhere). As an
+ * exclusion it covers fetching such a file (GET, HEAD) and nothing else.
+ */
+function isFileType(pattern) { return /^\*+(\.[A-Za-z0-9]+)+$/.test(String(pattern).split('/').pop()); }
+
+/** Whether an exclusion can apply to a request that may be handled as any of `methods` (upper-case). */
+function exclusionApplies(pattern, methods) { return !isFileType(pattern) || methods.every((m) => m === 'GET' || m === 'HEAD'); }
 
 function tokenize(pattern) {
   const tokens = [];
@@ -102,9 +196,10 @@ function globPrefix(prefix, path) {
   return row[path.length];
 }
 
-/** Whether an already normalised path matches a rule pattern. `/x/*` and `/x/**` cover `/x` too. */
+/** Whether one reading of a path (see pathViews) matches a rule pattern. `/x/*` and `/x/**` cover `/x` too. */
 function matchesPattern(pattern, normalizedPath) {
-  let p = String(pattern).toLowerCase();
+  // Compared the way a path is read: escapes decoded, ASCII letters lower-cased.
+  let p = decodePath(String(pattern), true, true, true);
   if (p.length > 1 && p.endsWith('/') && !p.endsWith('*/')) p = p.replace(/\/+$/, '');
   if (p.endsWith('/**') || p.endsWith('/*')) {
     const prefix = p.slice(0, p.lastIndexOf('/'));
@@ -112,6 +207,12 @@ function matchesPattern(pattern, normalizedPath) {
     if (!prefix.includes('*')) return normalizedPath === prefix || normalizedPath.startsWith(prefix + '/');
     return glob(prefix, normalizedPath) || globPrefix(prefix, normalizedPath);
   }
+  // No wildcard: the pattern is the path. Otherwise the text before the first wildcard and after the last one must be
+  // there: most patterns are told apart here, without the full comparison.
+  const star = p.indexOf('*');
+  if (star < 0) return p === normalizedPath;
+  const tail = p.slice(p.lastIndexOf('*') + 1);
+  if (normalizedPath.length < star + tail.length || !normalizedPath.startsWith(p.slice(0, star)) || !normalizedPath.endsWith(tail)) return false;
   return glob(p, normalizedPath);
 }
 
@@ -362,21 +463,42 @@ function validateToken(token, policy, userAgent, sessionId, nowMs) {
 
 function isActive(rule) { return rule.mode === 'monitor' || rule.mode === 'enforce'; }
 
-/** The rule that covers a request, or null: lowest priority, then most specific pattern, then the older rule. */
+/** The request's methods, upper-case, the real one first. `others`: what a method override asks for. */
+function methodList(method, others) {
+  const list = [String(method || 'GET').toUpperCase()];
+  for (const o of others || []) {
+    const u = String(o || '').toUpperCase();
+    if (u && !list.includes(u)) list.push(u);
+  }
+  return list;
+}
+
+/** Whether the rule's method list is empty or names one of the request's methods. */
+function coversMethods(rule, methods) {
+  const named = (rule.methods || []).map((x) => String(x).toUpperCase());
+  // HEAD is a GET without the body (servers route it to GET handlers), so a GET rule covers it too.
+  return named.length === 0 || methods.some((m) => named.includes(m) || (m === 'HEAD' && named.includes('GET')));
+}
+
+function isExcluded(exclusions, methods, view) {
+  return (exclusions || []).some((x) => exclusionApplies(x, methods) && matchesPattern(x, view));
+}
+
+/**
+ * The rule that covers one reading of a path, or null: lowest priority, then most specific pattern, then the older
+ * rule. `method` is one method, or the list of every method the request may be handled as.
+ */
 function selectRule(policy, method, normalizedPath) {
+  const methods = Array.isArray(method) ? method : methodList(method);
   let best = null;
   let bestSpecificity = -1;
-  const m = String(method || 'GET').toUpperCase();
   for (const rule of policy.rules || []) {
-    if (!isActive(rule)) continue;
-    const methods = rule.methods || [];
-    // HEAD is a GET without the body (servers route it to GET handlers), so a GET rule covers it too.
-    if (methods.length > 0 && !methods.some((x) => { const u = String(x).toUpperCase(); return u === m || (m === 'HEAD' && u === 'GET'); })) continue;
+    if (!isActive(rule) || !coversMethods(rule, methods)) continue;
     let spec = -1;
     const patterns = rule.scope === 'website' && (!rule.patterns || rule.patterns.length === 0) ? ['/**'] : rule.patterns || [];
     for (const p of patterns) if (matchesPattern(p, normalizedPath)) spec = Math.max(spec, specificity(p));
     if (spec < 0) continue;
-    if ((rule.exclusions || []).some((x) => matchesPattern(x, normalizedPath))) continue;
+    if (isExcluded(rule.exclusions, methods, normalizedPath)) continue;
     if (best === null || rule.priority < best.priority
       || (rule.priority === best.priority && spec > bestSpecificity)
       || (rule.priority === best.priority && spec === bestSpecificity && rule.order < best.order)) {
@@ -421,23 +543,63 @@ function finish(path, rule, intended, reason, status, claims) {
 }
 
 /**
- * Decides one request. Pure: the same policy, request, clock and availability always give the same answer.
- * `request`: { method, path, userAgent, clientIp, token, sessionId, automationSecret }.
- * `verifiedCrawlerCategory`: the category of a crawler verified by DNS, or null.
+ * What each reading of the path comes under, in order: `{ rule }` (each rule once), or `{ rule: null, reason }`. A path
+ * too long to read comes under every rule that covers its methods.
  */
-/** The rule evaluate() would apply (protection on, path not excluded), or null. */
-function applicableRule(policy, method, normalizedPath) {
-  if (!policy.enabled) return null;
-  for (const x of policy.exclusions || []) if (matchesPattern(x, normalizedPath)) return null;
-  return selectRule(policy, method, normalizedPath);
+function readings(policy, methods, views) {
+  const list = [];
+  if (views.truncated) {
+    for (const rule of policy.rules || []) if (isActive(rule) && coversMethods(rule, methods)) list.push({ rule });
+    return list.length > 0 ? list : [{ rule: null, reason: 'no_rule' }];
+  }
+  for (const view of views.all) {
+    let found;
+    if (isExcluded(policy.exclusions, methods, view)) found = { rule: null, reason: 'excluded' };
+    else {
+      const rule = selectRule(policy, methods, view);
+      found = rule ? { rule } : { rule: null, reason: 'no_rule' };
+    }
+    if (!list.some((r) => r.rule === found.rule && r.reason === found.reason)) list.push(found);
+  }
+  return list;
 }
 
+/** The rules evaluate() would judge the request by (none while protection is off). */
+function applicableRules(policy, methods, views) {
+  return policy.enabled ? readings(policy, methods, views).filter((r) => r.rule).map((r) => r.rule) : [];
+}
+
+/** How strict a verdict is: the higher one wins between two readings of the same path. */
+function severity(d) {
+  if (d.action === 'block' || d.action === 'unavailable') return 5;
+  if (d.action === 'challenge') return 4;
+  if (d.outcome === 'would_block') return 3;
+  if (d.outcome === 'would_challenge') return 2;
+  return d.rule ? 1 : 0;
+}
+
+/**
+ * Decides one request. Pure: the same policy, request, clock and availability always give the same answer.
+ * `request`: { method, path, otherPaths, otherMethods, userAgent, clientIp, token, sessionId, automationSecret }.
+ * `path` is the raw request target; `otherPaths` the same path as other layers see it; `otherMethods` what else the
+ * application may handle the request as (a method override). Every reading of the path (pathViews) is judged on its
+ * own and the strictest verdict is the answer.
+ * `verifiedCrawlerCategory`: the category of a crawler verified by DNS, or null.
+ */
 function evaluate(policy, request, nowMs, verificationAvailable = true, verifiedCrawlerCategory = null) {
-  const path = normalizePath(request.path);
+  const views = pathViews(request.path, ...(request.otherPaths || []));
+  const path = views.all[0];
   if (!policy.enabled) return allowDecision(path, null, 'protection_off');
-  for (const x of policy.exclusions || []) if (matchesPattern(x, path)) return allowDecision(path, null, 'excluded');
-  const rule = selectRule(policy, request.method, path);
-  if (!rule) return allowDecision(path, null, 'no_rule');
+  let strictest = null;
+  for (const { rule, reason } of readings(policy, methodList(request.method, request.otherMethods), views)) {
+    const d = rule ? judge(policy, request, rule, path, nowMs, verificationAvailable, verifiedCrawlerCategory) : allowDecision(path, null, reason);
+    if (strictest === null || severity(d) > severity(strictest)) strictest = d;
+  }
+  return strictest;
+}
+
+/** The verdict of one rule on the request. */
+function judge(policy, request, rule, path, nowMs, verificationAvailable, verifiedCrawlerCategory) {
   if (isTrustedAutomation(policy, request)) return allowDecision(path, rule, 'trusted_automation');
   if ((rule.allowCategories || []).length > 0 && verifiedCrawlerCategory && rule.allowCategories.includes(verifiedCrawlerCategory)) {
     return allowDecision(path, rule, 'verified_crawler');
@@ -475,7 +637,7 @@ class CrawlerVerifier {
     this.cache = new Map();
   }
 
-  /** The category of a crawler whose claimed identity checks out by DNS, or null. Cached (12 h verified, 30 min not). */
+  /** The category of a crawler whose claimed identity checks out by DNS, or null. Cached (12 h verified, 30 min not, 1 min when DNS gave no answer). */
   async verify(userAgent, ip) {
     const bot = identifyBot(userAgent);
     if (!bot || bot.verifyDomains.length === 0 || !ip) return null;
@@ -485,17 +647,20 @@ class CrawlerVerifier {
     const hit = this.cache.get(key);
     if (hit && hit.until > this.now()) return hit.category;
     let category = null;
+    let answered = false; // no answer (a timeout, no name) says nothing about the address: ask again soon
     try {
       const plain = addr.length === 4 ? Array.from(addr).join('.') : ip;
       const names = await withTimeout(this.reverse(plain), this.timeoutMs);
       const host = String(names?.[0] ?? '').replace(/\.$/, '').toLowerCase();
+      answered = host !== '';
       if (host && bot.verifyDomains.some((d) => host === d || host.endsWith('.' + d))) {
-        const found = await withTimeout(this.lookup(host), this.timeoutMs);
-        if ((found || []).some((a) => { const b = toV4IfMapped(parseIp(a.address ?? a)); return b && Buffer.compare(Buffer.from(b), Buffer.from(addr)) === 0; })) category = bot.category;
+        const found = (await withTimeout(this.lookup(host), this.timeoutMs)) || [];
+        answered = found.length > 0;
+        if (found.some((a) => { const b = toV4IfMapped(parseIp(a.address ?? a)); return b && Buffer.compare(Buffer.from(b), Buffer.from(addr)) === 0; })) category = bot.category;
       }
-    } catch { category = null; }
+    } catch { category = null; answered = false; }
     if (this.cache.size > 10000) this.cache.clear();
-    this.cache.set(key, { category, until: this.now() + (category ? 12 * 3600e3 : 30 * 60e3) });
+    this.cache.set(key, { category, until: this.now() + (category ? 12 * 3600e3 : answered ? 30 * 60e3 : 60e3) });
     return category;
   }
 }
@@ -507,6 +672,9 @@ function withTimeout(promise, ms) {
 
 // ---------------------------------------------------------------------------------------------
 // Decision counters and samples
+
+/** At most 256 characters, never ending in half of a surrogate pair (the server could not read such a report). */
+function samplePath(path) { return path.slice(0, 256).replace(/[\ud800-\udbff]$/, ''); }
 
 class DecisionRecorder {
   constructor() { this._reset(); this.errors = []; this.unsentErrors = []; }
@@ -522,7 +690,7 @@ class DecisionRecorder {
     }
     if (d.outcome !== 'allowed' && this.samples.length < 200) {
       this.samples.push({
-        ruleId: d.rule?.id ?? '', at: new Date(nowMs).toISOString(), method: String(method).slice(0, 8), path: d.normalizedPath.slice(0, 256),
+        ruleId: d.rule?.id ?? '', at: new Date(nowMs).toISOString(), method: String(method).slice(0, 8), path: samplePath(d.normalizedPath),
         outcome: d.outcome, reason: d.reason, sessionId: d.claims?.session ?? null, classification: d.claims?.classification ?? null,
         humanScore: d.claims?.humanScore ?? null,
       });
@@ -595,19 +763,22 @@ class PolicyClient {
   setPolicy(policy, fresh = true) { this.policy = policy; if (fresh) this.lastSuccess = this.now(); }
 
   async refresh() {
+    // Freshness counts from when the policy was asked for, not from when the answer arrived: a fetch that started
+    // before an outage and completes during it must not make the policy look newer than what ZipLogger last said.
+    const askedAt = this.now();
     const headers = { 'X-Api-Key': this.options.apiKey, 'X-ZipLogger-Instance': this.instanceId, Accept: 'application/json' };
     // Echo the server's ETag: it changes with every edit and whenever the published keys change.
     if (this.policy && this.etag) headers['If-None-Match'] = this.etag;
     try {
       const res = await this.fetch(this.url('/bot/v1/policy'), { headers, signal: AbortSignal.timeout(10000) });
-      if (res.status === 304) { this._success(); return; }
+      if (res.status === 304) { this._success(askedAt); return; }
       if (!res.ok) { this._fail(`policy fetch answered ${res.status}`); return; }
       const body = await res.text();
       const policy = JSON.parse(body);
       if (!policy || policy.format !== POLICY_FORMAT || !policy.site) { this._fail('policy response was not a policy this version understands'); return; }
       this.policy = policy;
       this.etag = res.headers && typeof res.headers.get === 'function' ? res.headers.get('etag') : null;
-      this._success();
+      this._success(askedAt);
       this._saveCache(body);
     } catch (e) {
       this._fail('policy fetch failed: ' + (e && e.message ? e.message : String(e)));
@@ -651,7 +822,8 @@ class PolicyClient {
     if (this.configured) await this.report();
   }
 
-  _success() { this.lastSuccess = this.now(); this.lastError = null; }
+  // Two fetches can overlap (the poller and a manual refresh): keep the later one.
+  _success(askedAt) { if (askedAt > this.lastSuccess) this.lastSuccess = askedAt; this.lastError = null; }
 
   _fail(message) {
     this.lastError = message;
@@ -727,6 +899,16 @@ function isSecure(req, trustProxy) {
 }
 
 function originalUrl(req) { return req.originalUrl || req.url || '/'; }
+
+/**
+ * The method a POST asks to be handled as (X-HTTP-Method-Override, read by the method-override middleware and by many
+ * API gateways), so a rule for PUT or DELETE covers it as well.
+ */
+function overriddenMethods(req, method) {
+  if (method !== 'POST') return [];
+  return ['x-http-method-override', 'x-http-method', 'x-method-override']
+    .flatMap((name) => String(header(req, name) || '').split(',')).map((v) => v.trim()).filter((v) => /^[A-Za-z]{1,16}$/.test(v));
+}
 
 /** A path on this site: leading slashes and backslashes collapse to one, so //evil.example cannot redirect off-site. */
 function safeLocalPath(path) { return '/' + String(path || '').replace(/^[/\\]+/, ''); }
@@ -812,8 +994,13 @@ function botProtection(options = {}) {
 
   async function handle(req, res, next) {
     const policy = client.policy;
+    // The path as the client wrote it and as the server routes it: the application may act on either.
     const rawPath = originalUrl(req);
-    if (opts.alwaysAllowPaths.some((p) => matchesPattern(p, normalizePath(rawPath)))) return next();
+    const routedPath = (req.baseUrl || '') + (req.url || '');
+    const otherPaths = routedPath && routedPath !== rawPath ? [routedPath] : [];
+    const views = pathViews(rawPath, ...otherPaths);
+    // Never evaluated: only when every reading of the path is on the list.
+    if (!views.truncated && views.all.every((v) => opts.alwaysAllowPaths.some((p) => matchesPattern(p, v)))) return next();
 
     if (!policy) {
       if (client.configured && opts.failModeWithoutPolicy === 'closed') {
@@ -851,7 +1038,7 @@ function botProtection(options = {}) {
       const fromHeader = /^bearer /i.test(authz) ? authz.slice(7).trim() : authz;
       const token = fromHeader || parseCookies(req)[policy.cookieName] || null;
       const request = {
-        method, path: rawPath, userAgent: header(req, 'user-agent') || '', clientIp: clientIp(req, opts.trustProxy),
+        method, path: rawPath, otherPaths, otherMethods: overriddenMethods(req, method), userAgent: header(req, 'user-agent') || '', clientIp: clientIp(req, opts.trustProxy),
         // Session binding applies to a token the SDK sends with its own session (header); a cookie may come from the
         // hosted verification page, whose session is not the one the site's own fetches name in baggage. A header
         // token without a session is refused: the SDK always sends both.
@@ -861,7 +1048,7 @@ function botProtection(options = {}) {
       let crawlerCategory = null;
       const claimed = identifyBot(request.userAgent);
       if (opts.verifyCrawlers && claimed && claimed.verifyDomains.length > 0
-        && ((applicableRule(policy, method, normalizePath(rawPath)) || {}).allowCategories || []).length > 0) {
+        && applicableRules(policy, methodList(method, request.otherMethods), views).some((r) => (r.allowCategories || []).length > 0)) {
         crawlerCategory = await crawlers.verify(request.userAgent, request.clientIp);
       }
       decision = evaluate(policy, request, now(), client.verificationAvailable, crawlerCategory);
@@ -917,7 +1104,9 @@ module.exports = {
   validateToken,
   hashUserAgent,
   normalizePath,
+  pathViews,
   matchesPattern,
+  isFileType,
   identifyBot,
   cidrContains,
   CrawlerVerifier,

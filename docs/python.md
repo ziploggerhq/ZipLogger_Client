@@ -1,7 +1,8 @@
 # Python
 
 A standard `logging` handler: batching, retries with backoff (429-aware), drop-on-backpressure, and
-automatic enrichment. **Standard library only**, no dependencies.
+automatic enrichment. **Standard library only**, no dependencies. The optional
+[Bot Protection middleware](#bot-protection-middleware-wsgi-and-asgi) needs the `bot-protection` extra.
 
 Because it is an ordinary `logging.Handler`, every library in your process that uses `logging`
 starts shipping the moment you attach it. You do not instrument call sites.
@@ -246,6 +247,88 @@ if handler.dropped:
 `endpoint` and `api_key` are validated in the constructor: a missing value raises `ValueError` at
 startup rather than failing silently later.
 
+## Bot Protection middleware (WSGI and ASGI)
+
+Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
+configure in ZipLogger (**Bot Protection** in the app). The browser SDK observes how a visitor behaves;
+ZipLogger scores it and issues a short-lived signed token; this middleware checks that token locally
+against your site's public keys. Nothing on the request path waits on ZipLogger.
+
+Token signatures need the `cryptography` package, so install the extra. The logging handler itself
+still has no dependencies.
+
+```bash
+pip install "ziplogger[bot-protection]"
+```
+
+Flask (or any WSGI app):
+
+```python
+import os
+from flask import Flask
+from ziplogger.bot_protection import BotProtectionMiddleware
+
+app = Flask(__name__)
+app.wsgi_app = BotProtectionMiddleware(
+    app.wsgi_app,
+    api_key=os.environ["ZIPLOGGER_BOTPROTECT_KEY"],      # a key with the "botprotect" scope: secret, server only
+    policy_cache_path="/var/cache/myapp/zl-policy.json",  # keeps enforcing across a restart while ZipLogger is down
+)
+```
+
+Django: wrap the application in `wsgi.py` (or `asgi.py` with the ASGI class below):
+
+```python
+application = BotProtectionMiddleware(get_wsgi_application(), api_key=os.environ["ZIPLOGGER_BOTPROTECT_KEY"])
+```
+
+FastAPI or Starlette (ASGI):
+
+```python
+from fastapi import FastAPI
+from ziplogger.bot_protection import BotProtectionASGIMiddleware
+
+app = FastAPI()
+app.add_middleware(BotProtectionASGIMiddleware, api_key=os.environ["ZIPLOGGER_BOTPROTECT_KEY"])
+```
+
+| Option | Default | Purpose |
+|---|---|---|
+| `api_key` | required | Workspace key with the `botprotect` scope. A server secret: never ship it to a browser |
+| `endpoint` | `https://app.ziplogger.ai` | ZipLogger base URL |
+| `policy_cache_path` | none | File for the last good policy, enforced after a restart while ZipLogger is unreachable |
+| `fail_mode_without_policy` | `"open"` | `"closed"` answers 503 until a policy has been loaded once |
+| `always_allow_paths` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Never evaluated |
+| `verify_crawlers` | `True` | Confirms a declared crawler by reverse and forward DNS, only where a rule allows its category |
+| `diagnostic_headers` | `False` | Adds `X-ZipLogger-Protection: <outcome>; <reason>` to responses |
+| `trust_proxy` | `False` | `True` behind one proxy you control, or the number of proxies; client IP and scheme then come from `X-Forwarded-*` |
+| `logger` | `ziplogger.bot_protection` | A `logging.Logger` for warnings (unreachable ZipLogger, rejected key) |
+
+- Rules, modes (Disabled / Monitor / Enforce), thresholds and exclusions all live in ZipLogger. A daemon
+  thread polls the policy (ETag, 30 s) and reports aggregated decisions once a minute.
+- **Monitor** never blocks: it records what would have happened (`would_block`, `would_challenge`), so
+  you can check the impact first.
+- Browsers without a token are sent to ZipLogger's verification page and come back with one; API calls
+  get `401 {"error":"bot_verification_required","verifyUrl":…}`; bots get `403` (your block page for
+  browsers, JSON for APIs).
+- Only a token signed for your workspace, site, browser session and user agent counts, and it expires
+  within minutes.
+- `X-Forwarded-For` is read from the right, so entries a client adds itself are never trusted.
+- An address that can be read in more than one way (`%2F`, `..`, `;x=1`, `\`) is checked in every reading and the
+  strictest answer applies; an exclusion or always-allow pattern counts only when it covers every reading. A file-type
+  exclusion such as `/**.js` covers `GET` and `HEAD` only.
+- A `POST` with an `X-HTTP-Method-Override` header also comes under the rules for the method it names. A `_method` form
+  field is not read: if your app honours it, let the rule cover `POST` as well.
+- Your own automation (CI checks, partners) can pass with an `X-ZipLogger-Automation` secret or from a
+  trusted network, configured under **Bot Protection → Trusted automation**.
+- If evaluating a request raises, the request is let through and the error is logged and reported.
+- The decision is available to your code as `environ["ziplogger.bot_protection"]` (WSGI) or
+  `scope["ziplogger.bot_protection"]` (ASGI). `close()` stops the thread and sends a final report.
+- Pre-fork servers (gunicorn `--preload`) are handled: a worker starts its own polling thread on its
+  first request. uWSGI needs `--enable-threads`.
+
+Setup steps with your own site and key are in the app under **Bot Protection → Setup**.
+
 ## Tracing
 
 For distributed traces, use OpenTelemetry auto-instrumentation and point it at ZipLogger; there is
@@ -274,3 +357,4 @@ Then stamp the trace id onto your logs so each line links to its waterfall. See
 | Fields arrive as strings | Only str/int/float/bool/None pass through untouched; everything else is stringified. |
 | `handler.dropped` climbing | Queue full or endpoint unreachable. Check the key, then raise `batch_size`. |
 | Every message is its own pattern | f-strings instead of `%s` formatting. |
+| Bot Protection enforces nothing | `client.last_error` on the middleware and the `ziplogger.bot_protection` warnings: a key without the `botprotect` scope answers 401, and without a policy nothing is enforced. |

@@ -7,4 +7,6 @@ gemspec
 group :development, :test do
   gem "minitest", "~> 5.0"
   gem "rake", "~> 13.0"
+  # Rack::Lint and Rack::MockRequest in the Bot Protection tests; the middleware itself does not need rack.
+  gem "rack", ">= 2.2"
 end
