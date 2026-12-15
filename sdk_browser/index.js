@@ -193,6 +193,9 @@ export class ZipLoggerBrowser {
     if (this._queue.length >= this._queueCapacity) { this.dropped++; return }
 
     const fields = { environment: this._environment, ...this._rumLogContext?.(), ...entry.fields }
+    // With actor detection attached, the session lets ZipLogger label the log human / bot / unknown. (sessionId itself
+    // is Session Replay's: it marks a log that has a recording to open.)
+    if (this._actorDetector && this._sessionId && fields.actorSessionId === undefined) fields.actorSessionId = this._sessionId
     if (this._includePageContext && HAS_WINDOW) {
       fields.url = window.location.href
       fields.userAgent = navigator.userAgent

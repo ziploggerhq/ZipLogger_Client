@@ -1,7 +1,7 @@
 {
   "name": "ziplogger",
-  "version": "0.6.1",
-  "description": "ZipLogger Node.js SDK \u2014 core client plus Pino and Winston transports, and the ziplogger CLI for releases, deploys and source maps from CI.",
+  "version": "0.7.0",
+  "description": "ZipLogger Node.js SDK \u2014 core client, Pino and Winston transports, Bot Protection middleware for Express, and the ziplogger CLI for releases, deploys and source maps from CI.",
   "license": "MIT",
   "main": "index.js",
   "types": "index.d.ts",
@@ -20,13 +20,21 @@
     "./pino": {
       "types": "./index.d.ts",
       "default": "./pino.js"
+    },
+    "./bot-protection": {
+      "types": "./bot-protection.d.ts",
+      "default": "./bot-protection.js"
+    },
+    "./express": {
+      "types": "./bot-protection.d.ts",
+      "default": "./bot-protection.js"
     }
   },
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test test/client.test.mjs test/sessions.test.mjs test/cli.test.mjs"
+    "test": "node --test test/client.test.mjs test/sessions.test.mjs test/cli.test.mjs test/bot-protection.test.mjs"
   },
   "keywords": [
     "ziplogger",
@@ -36,7 +44,10 @@
     "observability",
     "releases",
     "sourcemaps",
-    "cli"
+    "cli",
+    "bot-protection",
+    "bot detection",
+    "express"
   ],
   "repository": {
     "type": "git",
@@ -68,6 +79,8 @@
     "pino.js",
     "winston.js",
     "cli.js",
-    "cli-core.js"
+    "cli-core.js",
+    "bot-protection.js",
+    "bot-protection.d.ts"
   ]
 }

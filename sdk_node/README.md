@@ -62,6 +62,42 @@ drop with a counter (`client.dropped`) when the queue overflows or retries exhau
 `environment`, `machineName`, `release` (nearest package.json), and `commitSha`
 (`GIT_COMMIT`/`COMMIT_SHA` env vars) — the inputs to ZipLogger's git regression detection.
 
+## Bot Protection (Express, Connect, plain `http`)
+
+Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
+configure in ZipLogger (**Bot Protection** in the app). The browser SDK observes how a visitor behaves;
+ZipLogger scores it and issues a short-lived signed token; this middleware checks that token locally
+against your site's public keys. Nothing on the request path waits on ZipLogger.
+
+```js
+const express = require('express');
+const { botProtection } = require('ziplogger/express');
+
+const app = express();
+app.use(botProtection({
+  apiKey: process.env.ZIPLOGGER_BOTPROTECT_KEY,   // a key with the "botprotect" scope: secret, server only
+  policyCachePath: '/var/cache/myapp/zl-policy.json', // keeps enforcing across a restart while ZipLogger is down
+}));
+```
+
+- Rules, modes (Disabled / Monitor / Enforce), thresholds and exclusions all live in ZipLogger; the
+  middleware polls the policy (ETag, 30 s) and reports aggregated decisions once a minute.
+- **Monitor** never blocks: it records what would have happened, so you can check the impact first.
+- Browsers without a token are sent to ZipLogger's verification page and come back with one; API
+  calls get `401 {"error":"bot_verification_required","verifyUrl":…}`; bots get `403` (your block page
+  for browsers, JSON for APIs).
+- A client-supplied `actor.type` or score is never trusted: only a token signed for your workspace,
+  site, browser session and user agent counts, and it expires within minutes.
+- `failModeWithoutPolicy: 'closed'` answers 503 if no policy was ever loaded; each rule has its own
+  fail mode for when ZipLogger is unreachable later.
+- Behind a reverse proxy you control, set `trustProxy: true` (one proxy) or the number of proxies in front
+  of the app, so the client IP and scheme come from `X-Forwarded-*`. The IP is read from the right of
+  `X-Forwarded-For`; entries a client adds itself are never trusted.
+- Your own automation (CI checks, partners) can pass with an `X-ZipLogger-Automation` secret or from a
+  trusted network, configured under **Bot Protection → Trusted automation**.
+
+Setup steps with your own site and key are in the app under **Bot Protection → Setup**.
+
 ## Release health
 
 When a release is known (option, `ZIPLOGGER_RELEASE`, or the nearest package.json version), the client reports one

@@ -141,6 +141,32 @@ that does not record replays ships the same bytes it always did.
 
 See [docs/session-replay.md](https://github.com/ziploggerhq/ZipLogger_Client/blob/main/docs/session-replay.md).
 
+## Human or bot (actor detection)
+
+Labels every session human, bot or unknown from how the visitor behaves: pointer dynamics, timing,
+clicks and key *categories*. Events, logs and replays of the session then carry the verdict, so you can
+filter bots out of analytics or look only at them.
+
+```js
+import { attachActorDetector } from '@ziplogger/browser/actor'
+
+const detector = attachActorDetector(zl)             // zl: your ZipLoggerBrowser
+detector.onVerdict((v) => console.log(v.classification, v.status))
+```
+
+- ZipLogger decides, not the page: the detector sends aggregated measurements and the server scores them
+  with its own rules. A score or `actor.type` set by a page is ignored.
+- A person is labelled human from 85 % confidence after enough activity (about 30 seconds); a quiet or
+  short session stays **unknown**, never "bot" by default.
+- Nothing typed, no key values, no form values, no password-field events, no coordinates and no query
+  strings leave the page. Add `data-zl-no-track` to any element to keep presses and keys inside it out.
+- `excludePaths: ['/admin', /^\/internal/]` keeps it off pages you do not want measured.
+- `platform: 'wordpress'` (default `'web'`) tells Bot Protection → Health which integration reports;
+  integrations set it for you.
+- With **Bot Protection** on, a verified visitor also gets a short-lived signed token (in a first-party
+  `__zl_bv` cookie; `detector.headers()` gives it for your own API calls) that your server middleware
+  checks: `ziplogger/express` for Node, `ZipLogger.BotProtection.AspNetCore` for .NET.
+
 ## Notes
 
 - Browser API keys are visible to users by design (like every client-side telemetry key). Use a

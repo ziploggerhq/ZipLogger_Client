@@ -1,7 +1,7 @@
 {
   "name": "@ziplogger/browser",
-  "version": "0.9.1",
-  "description": "ZipLogger browser SDK \u2014 product-analytics events, console errors, unhandled rejections, distributed tracing, session replay and real-user monitoring (Web Vitals, page loads, fetch timings) from web apps, with a React error boundary. Zero dependencies.",
+  "version": "0.10.0",
+  "description": "ZipLogger browser SDK \u2014 product-analytics events, console errors, unhandled rejections, distributed tracing, session replay and real-user monitoring (Web Vitals, page loads, fetch timings) and human / bot actor detection from web apps, with a React error boundary. Zero dependencies.",
   "license": "MIT",
   "type": "module",
   "main": "index.js",
@@ -22,6 +22,10 @@
     "./rum": {
       "types": "./rum.d.ts",
       "default": "./rum.js"
+    },
+    "./actor": {
+      "types": "./actor.d.ts",
+      "default": "./actor.js"
     }
   },
   "sideEffects": false,
@@ -52,7 +56,9 @@
     "session-replay",
     "rrweb",
     "rum",
-    "web-vitals"
+    "web-vitals",
+    "bot-detection",
+    "bot-protection"
   ],
   "repository": {
     "type": "git",
@@ -72,6 +78,9 @@
     "replay.js",
     "rum.js",
     "rum-core.js",
-    "rum.d.ts"
+    "rum.d.ts",
+    "actor.js",
+    "actor.d.ts",
+    "actor/"
   ]
 }
