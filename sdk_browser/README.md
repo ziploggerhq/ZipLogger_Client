@@ -169,6 +169,18 @@ detector.onVerdict((v) => console.log(v.classification, v.status))
   checks: `ziplogger/express` for Node, `ZipLogger.BotProtection.AspNetCore` for .NET.
   The cookie is shared by all tabs while each tab is judged by itself: a tab that is still unknown never
   replaces another tab's human or bot token.
+- When Bot Protection refuses a `fetch` or `XMLHttpRequest`, the visitor sees a popup with a **Verify I'm a person**
+  button and comes back to the same page afterwards. Your code still gets the 401 / 403 answer. Style it in ZipLogger:
+  Bots → Protection → Block page & popup. For your own UI:
+
+  ```js
+  const detector = attachActorDetector(zl, {
+    blockPopup: false,
+    onBlocked: ({ code, method }) => showMyMessage({ onVerify: () => detector.verify() }),
+  })
+  ```
+
+  `detector.showBlocked()` opens the popup yourself; `onVerify` runs right before the visitor leaves to verify.
 
 ## Notes
 

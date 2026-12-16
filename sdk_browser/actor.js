@@ -19,11 +19,12 @@
  * and no query strings leave the page; only aggregated measurements do. Mark any region with
  * data-zl-no-track to keep presses and keys inside it out of the measurements altogether.
  */
+import { claimsOf, leaveToVerify, loadHandover, saveHandover, showPopup, takeReturn, watchRequests } from './actor/block.js'
 import { BehaviorSession } from './actor/session.js'
 import { DomEventCollector } from './actor/collector.js'
 import { buildReport, pageUrl } from './actor/report.js'
 
-export const ACTOR_SDK_VERSION = '0.10.2'
+export const ACTOR_SDK_VERSION = '0.11.0'
 
 const HAS_WINDOW = typeof window !== 'undefined' && typeof document !== 'undefined'
 const TOKEN_KEY = 'zl_bv'
@@ -42,6 +43,15 @@ const DEFAULTS = {
   excludePaths: [],
   /** Presses, keys and input inside matching elements are not measured. */
   ignoreSelector: '[data-zl-no-track],[data-lab-ignore]',
+  /**
+   * When Bot Protection refuses a request this page made, show a popup with a "verify" button. How it looks and what it
+   * says is set in ZipLogger (Bot Protection → Block page). False: never; use onBlocked and verify() for your own.
+   */
+  blockPopup: true,
+  /** Called with { code, method } for every refused request. Return false to keep the popup from opening this time. */
+  onBlocked: null,
+  /** Called right before the visitor leaves for the verification page: the place to clear state of your own. */
+  onVerify: null,
 }
 
 /**
@@ -51,6 +61,9 @@ const DEFAULTS = {
 export function attachActorDetector(client, options = {}) {
   const opts = { ...DEFAULTS, ...options }
   const listeners = new Set()
+  // From the verification page, whose session is not this tab's: used until this session has its own human or bot verdict.
+  let handover = null
+  const block = { site: null, info: null, open: false, closed: false, unwatch: null, ready: false }
   if (typeof opts.onVerdict === 'function') listeners.add(opts.onVerdict)
   const state = { verdict: null, token: null, tokenExpiresAt: 0, nonce: null, sequence: 0, timer: null, stopped: false, startedAt: 0, sending: false }
   // Declared before anything can return early: stop() may run on a detector that never started.
@@ -62,17 +75,21 @@ export function attachActorDetector(client, options = {}) {
     /** The latest verdict ({ classification, confidence, humanScore, status, category, dataQuality }) or null. */
     verdict: () => state.verdict,
     /** The current verification token, or null (none issued, or expired). */
-    token: () => (state.token && state.tokenExpiresAt * 1000 > Date.now() ? state.token : null),
+    token: () => liveHandover()?.token ?? ownToken(),
     /** Headers to add to your own API calls so server middleware can check them. */
     headers: () => {
       const h = {}
       const t = api.token()
       if (t) h['X-ZipLogger-Verification'] = t
-      const sid = client?.identity?.sessionId
+      const sid = (t && liveHandover()?.session) || client?.identity?.sessionId
       if (sid) h['X-ZipLogger-Session'] = sid
       return h
     },
     onVerdict: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
+    /** Sends the visitor to the verification page and back to this one. False when the site is not known yet. */
+    verify: () => block.ready && verify(),
+    /** Opens the block popup yourself, for a refusal the detector cannot see (a blocked page load). */
+    showBlocked: () => { if (block.ready && !state.unwatched) void openPopup() },
     stop: () => stop(false),
   }
   if (!HAS_WINDOW || !opts.enabled || !client) return api
@@ -86,6 +103,8 @@ export function attachActorDetector(client, options = {}) {
   if (!doFetch || !apiKey || !ctx.sessionId) return api
 
   restoreToken()
+  startBlockWatch()
+  block.ready = true
   try {
     session = new BehaviorSession({ mode: 'live' })
     collector = new DomEventCollector((r) => { try { session.process(r) } catch { /* never reach the page */ } }, { ignoreSelector: opts.ignoreSelector })
@@ -150,16 +169,97 @@ export function attachActorDetector(client, options = {}) {
     }
   }
 
+  function ownToken() {
+    return state.token && state.tokenExpiresAt * 1000 > Date.now() ? state.token : null
+  }
+
+  function liveHandover() {
+    return handover && handover.expiresAt * 1000 > Date.now() ? handover : null
+  }
+
+  function writeCookie(token, expiresAt) {
+    const maxAge = Math.max(1, Math.floor(expiresAt - Date.now() / 1000))
+    const secure = location.protocol === 'https:' ? '; Secure' : ''
+    document.cookie = `${opts.cookieName}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`
+  }
+
+  function startBlockWatch() {
+    try {
+      const back = takeReturn()
+      if (back) {
+        handover = back
+        // Anything the old session left behind goes: this is a new one.
+        state.token = null
+        try { sessionStorage.removeItem(TOKEN_KEY) } catch { /* storage off */ }
+        saveHandover(back)
+        if (opts.cookie) writeCookie(back.token, back.expiresAt)
+      } else handover = loadHandover()
+      if (opts.blockPopup || typeof opts.onBlocked === 'function') block.unwatch = watchRequests(onRefused)
+    } catch (e) { warnOnce('the block popup could not start: ' + (e && e.message)) }
+  }
+
+  /** The site's public key: from the refusal, or from the token this browser was given. */
+  function siteKey() {
+    let cookie = null
+    try {
+      const prefix = opts.cookieName + '='
+      const saved = document.cookie.split('; ').find((c) => c.startsWith(prefix))
+      if (saved) cookie = claimsOf(decodeURIComponent(saved.slice(prefix.length)))?.site
+    } catch { /* unreadable */ }
+    const site = block.site || claimsOf(state.token)?.site || cookie
+    return /^zbs_[0-9a-f]{24}$/.test(site || '') ? site : null
+  }
+
+  function verify() {
+    const site = siteKey()
+    const url = block.info?.verifyUrl || (site ? `${base}/verify?site=${site}` : null)
+    if (!url) return false
+    // No last report from a session that is being left: its verdict would be stored again on the way out.
+    stop(true)
+    if (typeof opts.onVerify === 'function') { try { opts.onVerify() } catch { /* the page's own error */ } }
+    leaveToVerify(url)
+    return true
+  }
+
+  async function onRefused(b) {
+    if (b.site) block.site = b.site
+    let wanted = !!opts.blockPopup
+    if (typeof opts.onBlocked === 'function') {
+      try { if (opts.onBlocked({ code: b.code, method: b.method }) === false) wanted = false } catch { /* the page's own error */ }
+    }
+    // Pages poll in the background: once closed, the popup comes back only for something the visitor does.
+    if (!wanted || (block.closed && b.method === 'GET')) return
+    await openPopup()
+  }
+
+  async function openPopup() {
+    if (block.open) return
+    block.open = true
+    const site = siteKey()
+    if (!block.info && site) {
+      try {
+        const res = await doFetch(`${base}/bot/v1/sites/${site}`, { credentials: 'omit' })
+        if (res.ok) block.info = await res.json()
+      } catch { /* shown with the default look */ }
+    }
+    if (state.unwatched || block.info?.popup?.enabled === false) { block.open = false; return }
+    try {
+      showPopup({
+        popup: block.info?.popup, design: block.info?.design, verify: site ? verify : null,
+        onClose: () => { block.open = false; block.closed = true },
+      })
+    } catch (e) { block.open = false; warnOnce('the block popup could not open: ' + (e && e.message)) }
+  }
+
   function setToken(token, expiresAt, classification) {
     state.token = token
     state.tokenExpiresAt = Number(expiresAt) || 0
     try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ t: token, e: state.tokenExpiresAt })) } catch { /* storage off */ }
+    if (classification !== 'unknown' && handover) { handover = null; saveHandover(null) }
     // The cookie is the whole browser's, a session is one tab's: a tab that knows nothing yet must not erase what
     // another tab was decided to be. Without this, a second open tab lets a detected bot back in (and a person out).
     if (opts.cookie && !(classification === 'unknown' && decidedElsewhere())) {
-      const maxAge = Math.max(1, Math.floor(state.tokenExpiresAt - Date.now() / 1000))
-      const secure = location.protocol === 'https:' ? '; Secure' : ''
-      document.cookie = `${opts.cookieName}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`
+      writeCookie(token, state.tokenExpiresAt)
     }
   }
 
@@ -188,7 +288,8 @@ export function attachActorDetector(client, options = {}) {
     try { collector?.stop() } catch { /* already stopped */ }
     if (onHide && HAS_WINDOW) window.removeEventListener('pagehide', onHide)
     if (onVisibility && HAS_WINDOW) document.removeEventListener('visibilitychange', onVisibility)
-    if (!keepListening) listeners.clear()
+    // A decided session stops measuring (keepListening), and its requests can still be refused.
+    if (!keepListening) { state.unwatched = true; block.unwatch?.(); listeners.clear() }
   }
 
   client._actorDetector = api
