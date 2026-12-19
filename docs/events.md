@@ -100,6 +100,23 @@ so the event page can show that request's logs and traces. Pass `{ requestId }` 
 argument to pin an event to a specific request; without `instrumentFetch()` and without an explicit
 id, browser events have no `requestId` and the correlation panel stays empty.
 
+### Page views and traffic sources
+
+From 0.12.0, `trackPageViews: true` (or `ziplogger.trackPageViews()`) sends a `page_view` for every page,
+single-page-app navigations included, with `path`, `title`, `navigation` (`load` / `spa`), `referrer` and the
+address's `utm_*` tags. Any SDK, or the HTTP API, can send the same event by hand:
+
+```js
+ziplogger.track('page_view', { path: location.pathname, referrer: document.referrer })
+```
+
+At ingest ZipLogger reads the `utm_*` tags from the event's `url` before the query is stripped, keeps only the name
+of an ad click id (`gclid`, `fbclid`, …, never its value), strips the referrer's query, and stamps each page view
+with `zl_channel` (Direct, Organic search, Paid search, Organic social, Paid social, AI assistants, Email, Referral,
+Display, Affiliates, Paid other, Other campaigns, or Internal for moves between your own pages) and `zl_source`.
+The app's **Traffic** page reads them: page views, visitors, arrivals, landing pages, sources, campaigns,
+countries, devices, and a feed of who came in from where.
+
 ## HTTP API
 
 Anything that can POST JSON can send events. Same authentication as log ingestion

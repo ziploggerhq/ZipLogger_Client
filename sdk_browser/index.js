@@ -9,6 +9,8 @@
  * Zero dependencies. Works in any environment with `fetch` (tests run under Node).
  */
 
+import { attachPageViews } from './pageviews.js'
+
 const SEVERITIES = new Set(['debug', 'info', 'warn', 'error', 'fatal'])
 const HAS_WINDOW = typeof window !== 'undefined'
 
@@ -174,6 +176,9 @@ export class ZipLoggerBrowser {
       this._sendSession(false)
     }
 
+    // Page views with where the visitor came from (the Traffic page). Opt-in: every page becomes a billed event.
+    if (HAS_WINDOW && options.trackPageViews) this.trackPageViews(options.trackPageViews === true ? {} : options.trackPageViews)
+
     if (HAS_WINDOW) {
       const onHide = () => { this._endSession(); void this.flush(true) }
       window.addEventListener('pagehide', onHide)
@@ -282,6 +287,22 @@ export class ZipLoggerBrowser {
 
     this._events.push(event)
     this._scheduleEvents(this._events.length >= this._batchSize ? 0 : this._flushInterval)
+  }
+
+  /**
+   * Send a `page_view` now and for every later page of a single-page app, with the referrer and the address's
+   * `utm_*` campaign tags. Same as the `trackPageViews` option; returns a function that stops it. Calling it twice
+   * does not double-count.
+   *
+   * @param {{ includeHash?: boolean, scope?: any }} [options] `includeHash` for hash routers (`/#/orders`).
+   * @returns {() => void}
+   */
+  trackPageViews(options = {}) {
+    if (this._pageViews) return this._pageViews
+    const stop = attachPageViews(this, options)
+    this._pageViews = () => { stop(); this._pageViews = null }
+    this._detach.push(this._pageViews)
+    return this._pageViews
   }
 
   /**
@@ -719,4 +740,5 @@ export class ZipLoggerBrowser {
   }
 }
 
+export { attachPageViews }
 export default ZipLoggerBrowser

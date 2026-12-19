@@ -53,6 +53,21 @@ attribution rather than an error.
 
 Every event carries an `insertId`, so a retry after a timeout cannot count it twice.
 
+### Page views and where visitors came from
+
+```js
+const ziplogger = new ZipLoggerBrowser({ endpoint, apiKey, trackPageViews: true })
+// or later, for example after consent: ziplogger.trackPageViews()
+```
+
+Sends a `page_view` for the page the browser opened and for every later page of a single-page app
+(`history.pushState`/`replaceState` that change the path, back and forward; `{ includeHash: true }` also counts
+hash routes). Each carries `path`, `title`, `navigation` (`load` or `spa`), the `referrer` and the address's
+`utm_*` tags; nothing else from the query string is read. ZipLogger works out the channel (organic or paid
+search, social, AI assistants, email, referral, direct) on the server, and the **Traffic** page shows page views,
+visitors, landing pages, sources, campaigns and who came in from where. Off by default, because every page view
+is an event on your plan.
+
 ### Linking events to requests
 
 With `instrumentFetch()` on, every same-origin request (and any origin in `propagateTo`) carries

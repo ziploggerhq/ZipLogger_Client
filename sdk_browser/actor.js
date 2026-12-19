@@ -24,7 +24,7 @@ import { BehaviorSession } from './actor/session.js'
 import { DomEventCollector } from './actor/collector.js'
 import { buildReport, pageUrl } from './actor/report.js'
 
-export const ACTOR_SDK_VERSION = '0.11.0'
+export const ACTOR_SDK_VERSION = '0.12.0'
 
 const HAS_WINDOW = typeof window !== 'undefined' && typeof document !== 'undefined'
 const TOKEN_KEY = 'zl_bv'

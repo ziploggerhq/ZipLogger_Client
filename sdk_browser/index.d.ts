@@ -93,6 +93,12 @@ export interface BrowserOptions {
   tags?: string[]
   /** Attach url + userAgent to every log line, and url + page to every event. Default true. */
   includePageContext?: boolean
+  /**
+   * Send a `page_view` event for every page, single-page-app navigations included, with the referrer and the
+   * address's `utm_*` tags, for the Traffic page. Off by default: each page view is an event. `{ includeHash: true }`
+   * also counts hash routes (`/#/orders`).
+   */
+  trackPageViews?: boolean | PageViewOptions
   /** Your id for the signed-in user, when the page already knows it. Otherwise call identify(). */
   userId?: string
   /** Override the generated anonymous id. Normally left alone: it is minted once and kept in
@@ -155,6 +161,15 @@ export interface Identity {
   sessionId: string | null
 }
 
+export interface PageViewOptions {
+  /** Count hash routes (`/#/orders`) as pages. Default false. */
+  includeHash?: boolean
+}
+
+/** Send page views for any client with a `track` method; returns a function that stops it. */
+export declare function attachPageViews(client: { track(name: string, properties?: Record<string, unknown>): void },
+  options?: PageViewOptions & { scope?: unknown }): () => void
+
 export declare class ZipLoggerBrowser {
   constructor(options: BrowserOptions)
   /** Records lost to backpressure or exhausted retries, logs and events together. */
@@ -195,6 +210,8 @@ export declare class ZipLoggerBrowser {
    * Call once after sign-in; the server links the ids so pre-login events stop being a separate
    * person.
    */
+  /** Send a `page_view` now and for every later page, with the referrer and utm tags. Returns a stop function. */
+  trackPageViews(options?: PageViewOptions): () => void
   identify(userId: string, properties?: Record<string, unknown>): void
   /** Forget the signed-in user and start a fresh anonymous identity, e.g. on sign-out. */
   reset(): void
