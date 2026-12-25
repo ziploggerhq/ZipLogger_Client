@@ -252,6 +252,49 @@ export class ZipLoggerErrorHandler implements ErrorHandler {
 }
 ```
 
+## Engage: messages, tours, checklists, surveys and more
+
+ZipLogger Engage shows content your team makes in the dashboard inside your product: messages, product tours, onboarding
+checklists, surveys, NPS, announcements, a changelog, a feedback form and browser push notifications. It needs
+`@ziplogger/browser` 0.14.0 or later, and Engage switched on for your workspace. A site that does not import it does not load it.
+
+```js
+import { attachEngage } from '@ziplogger/browser/engage'
+
+const engage = attachEngage(ziplogger)
+ziplogger.identify('user_1', { plan: 'pro' })            // when somebody signs in
+engage.setUser({ accountId: 'acme', userHash })          // userHash: see "Signed users"
+```
+
+In React:
+
+```jsx
+import { createUseEngage } from '@ziplogger/browser/react'
+export const useEngage = createUseEngage(React, ziplogger, attachEngage)
+
+const engage = useEngage({ navigate: router.push })      // null until it runs
+```
+
+What appears, for whom and when is decided in the dashboard. From your code:
+
+```js
+engage.messaging.show(id); engage.tours.start(id); engage.surveys.show(id); engage.nps.show()
+engage.onboarding.show(); engage.onboarding.completeTask('task_id')
+engage.feedback.open(); engage.announcements.open(); engage.changelog.open()
+engage.on('*', (detail, type) => console.log(type, detail))
+```
+
+**Signed users.** A browser can claim any user id. To prevent it, create the identity secret under Engage, Settings, compute
+`HMAC-SHA256(secret, user id)` in lower-case hex on your server, pass it as `userHash`, and turn on "Require signed user IDs".
+If you send `accountId`, sign it too: `accountHash` is the same HMAC over the account id, a line feed and the user id.
+
+**Push.** Serve `ziplogger-sw.js` from this package at the top of your site and call `engage.push.requestPermission()` when somebody
+presses a button. The SDK never asks by itself. If your site already has a service worker, add `importScripts('/ziplogger-sw.js')` to
+it and pass `serviceWorker: '/sw.js'` to `attachEngage`; otherwise the new one replaces it.
+
+**Content Security Policy.** Everything is drawn in shadow roots without inline styles or scripts. Besides `connect-src`, allow the
+addresses of the images and videos you use in `img-src`, `media-src` and `frame-src`.
+
 ## Adding context
 
 Fields are what make browser errors actionable. A stack trace from minified code tells you little;

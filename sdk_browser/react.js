@@ -61,3 +61,35 @@ export function createUseZipLogger(React, client) {
     }), [])
   }
 }
+
+/**
+ * Hook factory for Engage. Pass `attachEngage` in, so apps that do not use it do not load it:
+ *
+ *   import { attachEngage } from '@ziplogger/browser/engage'
+ *   export const useEngage = createUseEngage(React, ziplogger, attachEngage)
+ *
+ *   function App({ user, router }) {
+ *     const engage = useEngage({ navigate: router.push, user: { accountId: user.companyId } })
+ *     return <button onClick={() => engage?.feedback.open()}>Feedback</button>
+ *   }
+ *
+ * It starts in the browser after the first render (null until then) and keeps running until the client is closed.
+ */
+export function createUseEngage(React, client, attachEngage) {
+  return function useEngage({ user, navigate, ...options } = {}) {
+    const [engage, setEngage] = React.useState(null)
+    const go = React.useRef(navigate)
+    go.current = navigate
+    React.useEffect(() => {
+      setEngage(attachEngage(client, { ...options, ...user, ...(navigate ? { navigate: (path) => go.current(path) } : {}) }))
+    }, [])
+    const known = JSON.stringify(user ?? null)
+    const told = React.useRef(known)
+    React.useEffect(() => {
+      if (!engage || told.current === known) return
+      told.current = known
+      if (user) engage.setUser(user)
+    }, [engage, known])
+    return engage
+  }
+}

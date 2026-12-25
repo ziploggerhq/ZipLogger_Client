@@ -136,6 +136,8 @@ export class ZipLoggerBrowser {
     this._timer = null
     this._sending = Promise.resolve()
     this._detach = []
+    // Told about every tracked event and change of identity (Engage). See _notify.
+    this._watchers = new Set()
     // Failed-request logs waiting for the response's message (instrumentFetch); flush() waits for them.
     this._pendingFailures = new Set()
 
@@ -287,6 +289,11 @@ export class ZipLoggerBrowser {
 
     this._events.push(event)
     this._scheduleEvents(this._events.length >= this._batchSize ? 0 : this._flushInterval)
+    this._notify('track', name, event.properties)
+  }
+
+  _notify(type, a, b) {
+    for (const fn of this._watchers) { try { fn(type, a, b) } catch { /* a watcher's problem is not the caller's */ } }
   }
 
   /**
@@ -321,6 +328,7 @@ export class ZipLoggerBrowser {
     const anonymousId = this._anonymousId
 
     this._userId = userId
+    this._notify('identity', properties)
     if (!anonymousId) return          // nothing to link; later events simply carry the user id
 
     if (this._events.length >= this._queueCapacity) { this.dropped++; return }
@@ -358,6 +366,7 @@ export class ZipLoggerBrowser {
     this._sessionId = this._newId('sess')
     this._store('local', 'zl_anon', this._anonymousId)
     this._store('session', 'zl_sess', this._sessionId)
+    this._notify('identity')
   }
 
   /** The ids this client is currently attributing events to. Useful in tests and debugging. */

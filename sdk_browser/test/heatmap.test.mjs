@@ -116,8 +116,11 @@ test('the core entry does not load it', () => {
 test('everything the entries import is in the published package', () => {
   const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
   const ships = file => pkg.files.some(f => f === file || (f.endsWith('/') && file.startsWith(f)))
-  for (const { types, default: entry } of Object.values(pkg.exports)) {
-    assert.ok(ships(types.slice(2)), types); assert.ok(ships(entry.slice(2)), entry)
+  for (const target of Object.values(pkg.exports)) {
+    // A plain path is a file to copy, not to import (the service worker), so it has no types.
+    const { types, default: entry } = typeof target === 'string' ? { default: target } : target
+    if (typeof target !== 'string') assert.ok(ships(types.slice(2)), types)
+    assert.ok(ships(entry.slice(2)), entry)
     for (const [, file] of readFileSync(new URL('../' + entry, import.meta.url), 'utf8').matchAll(/^(?:import|export)[^'"]*from '\.\/([^']+)'/gm)) assert.ok(ships(file), `${entry} imports ${file}`)
   }
 })

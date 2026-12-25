@@ -181,6 +181,8 @@ export declare class ZipLoggerBrowser {
    * `@ziplogger/browser/replay` has run; after that, the live controller.
    */
   sessionReplay: SessionReplayController
+  /** Set by `attachEngage(client)` from `@ziplogger/browser/engage`. */
+  engage?: import('./engage.js').EngageClient
   /** This page's release-health session status (ok, exited, crashed), or null when not tracked. */
   readonly sessionStatus: 'ok' | 'exited' | 'crashed' | null
   /** Queue an event for background delivery. Never blocks, never throws. */
@@ -270,6 +272,12 @@ export declare function createUseZipLogger(
   track: (name: string, properties?: Record<string, unknown>, options?: TrackOptions) => void
   identify: (userId: string, properties?: Record<string, unknown>) => void
 }
+/** Pass `attachEngage` from `@ziplogger/browser/engage`. The hook answers null until Engage runs in the browser. */
+export declare function createUseEngage(
+  React: typeof ReactNamespace,
+  client: ZipLoggerBrowser,
+  attachEngage: typeof import('./engage.js').attachEngage,
+): (options?: import('./engage.js').EngageOptions & { user?: import('./engage.js').EngageUser }) => import('./engage.js').EngageClient | null
 
 // ./replay
 /**

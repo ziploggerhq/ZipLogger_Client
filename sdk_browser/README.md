@@ -212,6 +212,23 @@ detector.onVerdict((v) => console.log(v.classification, v.status))
 
   `detector.showBlocked()` opens the popup yourself; `onVerify` runs right before the visitor leaves to verify.
 
+## Engage
+
+Messages, product tours, checklists, surveys, NPS, announcements, changelog, feedback form and web push, made in the ZipLogger
+dashboard and shown in your product. From 0.14.0. Engage has to be switched on for your workspace.
+
+```js
+import { attachEngage } from '@ziplogger/browser/engage'
+
+const engage = attachEngage(zl)      // returns at once; loads what it needs later
+zl.identify('user_1', { plan: 'pro' })
+engage.feedback.open()
+```
+
+`createUseEngage(React, zl, attachEngage)` from `@ziplogger/browser/react` is the hook. For push, serve `ziplogger-sw.js` at the top of
+your site. If the site has a service worker already, add `importScripts('/ziplogger-sw.js')` to it and pass `serviceWorker: '/sw.js'` to
+`attachEngage`.
+
 ## Notes
 
 - Browser API keys are visible to users by design (like every client-side telemetry key). Use a

@@ -1,6 +1,6 @@
 {
   "name": "@ziplogger/browser",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "ZipLogger browser SDK \u2014 product-analytics events, console errors, unhandled rejections, distributed tracing, session replay and real-user monitoring (Web Vitals, page loads, fetch timings), click heatmaps and human / bot actor detection from web apps, with a React error boundary. Zero dependencies.",
   "license": "MIT",
   "type": "module",
@@ -30,7 +30,12 @@
     "./actor": {
       "types": "./actor.d.ts",
       "default": "./actor.js"
-    }
+    },
+    "./engage": {
+      "types": "./engage.d.ts",
+      "default": "./engage.js"
+    },
+    "./ziplogger-sw.js": "./ziplogger-sw.js"
   },
   "sideEffects": false,
   "scripts": {
@@ -63,7 +68,11 @@
     "heatmap",
     "web-vitals",
     "bot-detection",
-    "bot-protection"
+    "bot-protection",
+    "in-app-messages",
+    "product-tours",
+    "surveys",
+    "web-push"
   ],
   "repository": {
     "type": "git",
@@ -90,6 +99,10 @@
     "heatmap.d.ts",
     "actor.js",
     "actor.d.ts",
-    "actor/"
+    "actor/",
+    "engage.js",
+    "engage.d.ts",
+    "engage/",
+    "ziplogger-sw.js"
   ]
 }
