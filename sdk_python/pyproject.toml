@@ -9,7 +9,7 @@ description = "Python logging handler for ZipLogger (batching, retries, backpres
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Ahaliav Fox" }]
+authors = [{ name = "ZipLogger" }]
 keywords = ["logging", "ziplogger", "observability", "logs"]
 classifiers = [
   "Development Status :: 4 - Beta",

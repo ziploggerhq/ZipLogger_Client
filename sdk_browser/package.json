@@ -74,7 +74,7 @@
   "bugs": {
     "url": "https://github.com/ziploggerhq/ZipLogger_Client/issues"
   },
-  "author": "Ahaliav Fox",
+  "author": "ZipLogger",
   "files": [
     "README.md",
     "index.d.ts",
