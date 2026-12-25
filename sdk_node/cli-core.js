@@ -67,6 +67,28 @@ function parseArgs(argv) {
   return { flags, positional }
 }
 
+/** What each command reads, besides --api-key, --server, --help and --version. */
+const FLAGS = {
+  'releases new': ['service', 'commit', 'previous-commit', 'no-commits', 'ref', 'url', 'finalize'],
+  'releases finalize': ['service'],
+  'releases deploy': ['service', 'env', 'name', 'deploy-url', 'started', 'finished'],
+  'sourcemaps upload': ['release', 'dist', 'url-prefix'],
+  'symbols upload': ['uuid', 'release', 'dist', 'project', 'no-wait', 'timeout', 'strict'],
+}
+
+/**
+ * An option the command does not have, such as --url for --server, must not go unnoticed: the files would go to the default
+ * server. "symbols upload" refuses it. The older commands say so and go on, because they always ignored it.
+ */
+function checkFlags(command, flags, err) {
+  const known = FLAGS[command === 'releases deploys' ? 'releases deploy' : command]
+  const unknown = known ? Object.keys(flags).filter(f => !known.includes(f) && f !== 'api-key' && f !== 'server') : []
+  if (unknown.length === 0) return
+  const text = `ziplogger ${command} has no option ${unknown.map(f => `--${f}`).join(', ')}.${unknown.includes('url') ? ' The server is set with --server.' : ''}`
+  if (command === 'symbols upload') throw new CliError(text)
+  err(`warning: ${text} It is ignored.`)
+}
+
 /** git, or null when there is no git or no repository here. */
 function defaultGit(args, cwd) {
   try {
@@ -93,6 +115,7 @@ function createClient({ fetch, server, apiKey }) {
     return { status: res.status, ok: res.ok, headers: res.headers, json, text }
   }
   return {
+    server: base,
     async json(method, path, body) {
       const r = await call(method, path, body)
       if (!r.ok) throw new CliError(`${method} ${path} failed (${r.status}): ${r.json?.error ?? r.text.slice(0, 300)}`)
@@ -242,6 +265,7 @@ async function main(argv, deps = {}) {
       out(sha)
       return 0
     }
+    checkFlags(`${group} ${command}`, flags, err)
     const apiKey = flags['api-key'] ?? env.ZIPLOGGER_API_KEY
     if (!apiKey) throw new CliError('Set ZIPLOGGER_API_KEY (or --api-key) to a key with the "releases" scope: Settings → API keys → CI.')
     const ctx = {

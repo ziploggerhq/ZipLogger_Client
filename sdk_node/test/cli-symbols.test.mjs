@@ -166,6 +166,28 @@ test('wrong input is named before anything is sent', async () => {
   } finally { f.cleanup() }
 })
 
+test('an option the command does not have stops it before anything goes to the default server', async () => {
+  const s = server(), { dir, cleanup } = folder({ 'mapping.txt': mapping })
+  const lines = []
+  const io = { fetch: s.fetch, env: { ZIPLOGGER_API_KEY: 'zk_1' }, git: () => null, cwd: dir, out: l => lines.push(l), err: l => lines.push(l) }
+  assert.equal(await main(['symbols', 'upload', join(dir, 'mapping.txt'), '--url', 'https://logs.example.com'], io), 1)
+  assert.match(lines.join('\n'), /no option --url\. The server is set with --server\./)
+  assert.deepEqual(s.calls, [])
+  // The older commands ignored it before, and a pipeline that relies on that goes on.
+  lines.length = 0
+  assert.equal(await main(['releases', 'finalize', '1.0', '--strictly', 'x'], { ...io, fetch: async () => ({ status: 200, ok: true, headers: new Headers(), text: async () => '{"version":"1.0"}' }) }), 0)
+  assert.match(lines.join('\n'), /warning: .*no option --strictly.*ignored/)
+  cleanup()
+})
+
+test('a server without symbol files is named', async () => {
+  const s = server({ trouble: () => [404, {}] }), { dir, cleanup } = folder({ 'mapping.txt': mapping })
+  const lines = []
+  assert.equal(await main(['symbols', 'upload', join(dir, 'mapping.txt'), '--server', 'https://logs.example.com/'], { fetch: s.fetch, env: { ZIPLOGGER_API_KEY: 'zk_1' }, git: () => null, cwd: dir, out: () => {}, err: l => lines.push(l) }), 1)
+  assert.match(lines.join('\n'), /https:\/\/logs\.example\.com does not take symbol files \(404\)/)
+  cleanup()
+})
+
 test('a compressed mapping is sent unpacked, with its uuid', async () => {
   const f = folder({ 'mapping.txt.gz': gzipSync(mapping) })
   try {

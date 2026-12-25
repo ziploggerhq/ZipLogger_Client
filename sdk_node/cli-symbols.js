@@ -131,7 +131,7 @@ function createUploader(ctx, CliError) {
       if (attempt >= ATTEMPTS || (response && !RETRYABLE.has(response.status))) {
         if (failure) throw failure
         const reason = response.json?.error ?? response.json?.detail ?? response.text.slice(0, 300)
-        throw new CliError(response.status === 404 ? `This ZipLogger server does not take symbol files (404).` : `Upload failed (${response.status}): ${reason}`)
+        throw new CliError(response.status === 404 ? `${client.server} does not take symbol files (404). Is that the right server? It is set with --server or ZIPLOGGER_URL.` : `Upload failed (${response.status}): ${reason}`)
       }
       const asked = Number(response?.headers?.get?.('retry-after'))
       await sleep(asked > 0 ? Math.min(asked, 60) * 1000 : 500 * 2 ** attempt)
