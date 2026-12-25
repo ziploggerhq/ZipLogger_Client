@@ -156,6 +156,21 @@ that does not record replays ships the same bytes it always did.
 
 See [docs/session-replay.md](https://github.com/ziploggerhq/ZipLogger_Client/blob/main/docs/session-replay.md).
 
+## Click heatmaps
+
+From 0.13.0. Off until enabled and consented; a separate entry without dependencies.
+
+```js
+import { attachHeatmap } from '@ziplogger/browser/heatmap'
+
+const heatmap = attachHeatmap(ziplogger, { enabled: true, hasConsent: false, sampleRate: 0.25 })
+heatmap.setConsent(true)     // from your consent banner
+```
+
+Sends one `heatmap_click` event per recorded click: which element, and where on it. Never its text or value, nothing typed,
+and nothing inside what session replay masks or ignores. Each click counts as a product event; `sampleRate` is the volume
+control. See [docs/heatmap.md](https://github.com/ziploggerhq/ZipLogger_Client/blob/main/docs/heatmap.md).
+
 ## Human or bot (actor detection)
 
 Labels every session human, bot or unknown from how the visitor behaves: pointer dynamics, timing,

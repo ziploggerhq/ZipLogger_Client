@@ -3,7 +3,7 @@
 Capture uncaught errors, unhandled promise rejections, custom events, and failed network requests
 from web apps, with a first-class React error boundary and optional frontend-to-backend tracing.
 Core collection has zero dependencies. Optional consented Web Vitals and feedback
-are described in [RUM](rum.md); the RUM entry requires `web-vitals`.
+are described in [RUM](rum.md); the RUM entry requires `web-vitals`. Click heatmaps are described in [Click heatmaps](heatmap.md).
 
 ```bash
 npm install @ziplogger/browser
