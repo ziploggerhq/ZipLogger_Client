@@ -1,7 +1,7 @@
 {
   "name": "ziplogger",
   "version": "0.7.1",
-  "description": "ZipLogger Node.js SDK \u2014 core client, Pino and Winston transports, Bot Protection middleware for Express, and the ziplogger CLI for releases, deploys and source maps from CI.",
+  "description": "ZipLogger Node.js SDK \u2014 core client, Pino and Winston transports, Bot Protection middleware for Express, and the ziplogger CLI for releases, deploys, source maps and symbol files from CI.",
   "license": "MIT",
   "main": "index.js",
   "types": "index.d.ts",
@@ -34,7 +34,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test test/client.test.mjs test/sessions.test.mjs test/cli.test.mjs test/bot-protection.test.mjs"
+    "test": "node --test test/client.test.mjs test/sessions.test.mjs test/cli.test.mjs test/cli-symbols.test.mjs test/bot-protection.test.mjs"
   },
   "keywords": [
     "ziplogger",
@@ -80,6 +80,7 @@
     "winston.js",
     "cli.js",
     "cli-core.js",
+    "cli-symbols.js",
     "bot-protection.js",
     "bot-protection.d.ts"
   ]

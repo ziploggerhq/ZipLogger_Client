@@ -1,14 +1,15 @@
 'use strict'
 
 /**
- * The `ziplogger` command line (docs: https://ziplogger.ai/docs.html#releases): releases, deploys and source maps from
- * CI. Everything that touches the outside world (fetch, git, the file system, output) is passed in, so the tests drive
+ * The `ziplogger` command line (docs: https://ziplogger.ai/docs.html#releases): releases, deploys, source maps and
+ * symbol files from CI. Everything that touches the outside world (fetch, git, the file system, output) is passed in, so the tests drive
  * it without a network or a repository.
  */
 
 const nodePath = require('node:path')
 const nodeFs = require('node:fs')
 const { execFileSync } = require('node:child_process')
+const { symbolsUpload } = require('./cli-symbols.js')
 
 const VERSION = require('./package.json').version
 const DEFAULT_URL = 'https://app.ziplogger.ai'
@@ -17,7 +18,7 @@ const MAX_BATCH_BYTES = 18 * 1024 * 1024
 const MAX_BATCH_FILES = 200
 const MAX_COMMITS = 1000
 
-const HELP = `ziplogger ${VERSION} — releases, deploys and source maps from CI
+const HELP = `ziplogger ${VERSION} — releases, deploys, source maps and symbol files from CI
 
 Usage:
   ziplogger releases new <version> [--service <name>] [--commit <sha>] [--previous-commit <sha>]
@@ -27,6 +28,8 @@ Usage:
                                       [--deploy-url <link>] [--started <iso time>] [--finished <iso time>]
   ziplogger releases propose-version
   ziplogger sourcemaps upload <dir|file>... --release <version> [--dist <dist>] [--url-prefix <~/path>]
+  ziplogger symbols upload <dir|file>... [--uuid <mapping uuid>] [--release <version>] [--dist <dist>]
+                                         [--project <name>] [--no-wait] [--timeout <seconds>] [--strict]
 
 Options:
   --api-key <key>   A key with the "releases" scope (CI: releases and source maps). Default: $ZIPLOGGER_API_KEY
@@ -36,13 +39,17 @@ Options:
 "releases new" reads the commit from the checkout (git rev-parse HEAD) and the commits since the previous
 release (git log), so the release page lists them. In a shallow clone (actions/checkout fetches one commit
 by default) it sends only the commit, and ZipLogger reads the range from the repository connected under
-Settings → Repositories; use fetch-depth: 0 to send them from CI instead.`
+Settings → Repositories; use fetch-depth: 0 to send them from CI instead.
+
+"symbols upload" takes R8/ProGuard mapping.txt files, ELF libraries (.so with symbols) and dSYMs, and waits until
+they are processed. It fails when nothing was stored, when a file named on the command line was refused, and with
+--strict when any file was. The key needs the CI permission.`
 
 class CliError extends Error {}
 
 /** --flag value / --flag=value / --switch; everything else is positional. */
 function parseArgs(argv) {
-  const switches = new Set(['finalize', 'no-commits', 'help', 'version'])
+  const switches = new Set(['finalize', 'no-commits', 'no-wait', 'strict', 'help', 'version'])
   const short = { h: 'help', v: 'version' }
   const flags = {}
   const positional = []
@@ -83,7 +90,7 @@ function createClient({ fetch, server, apiKey }) {
     const text = await res.text()
     let json = null
     try { json = text ? JSON.parse(text) : null } catch { /* not JSON */ }
-    return { status: res.status, ok: res.ok, json, text }
+    return { status: res.status, ok: res.ok, headers: res.headers, json, text }
   }
   return {
     async json(method, path, body) {
@@ -238,7 +245,8 @@ async function main(argv, deps = {}) {
     const apiKey = flags['api-key'] ?? env.ZIPLOGGER_API_KEY
     if (!apiKey) throw new CliError('Set ZIPLOGGER_API_KEY (or --api-key) to a key with the "releases" scope: Settings → API keys → CI.')
     const ctx = {
-      out, git, cwd, fs: deps.fs ?? nodeFs,
+      out, err, git, cwd, fs: deps.fs ?? nodeFs,
+      sleep: deps.sleep ?? (ms => new Promise(resolve => { setTimeout(resolve, ms) })), now: deps.now ?? Date.now,
       client: createClient({ fetch: deps.fetch ?? globalThis.fetch, server: flags.server ?? env.ZIPLOGGER_URL ?? DEFAULT_URL, apiKey }),
     }
     if (group === 'releases') {
@@ -253,6 +261,7 @@ async function main(argv, deps = {}) {
       if (command === 'deploy' || command === 'deploys') { await releasesDeploy(ctx, version, flags); return 0 }
     }
     if (group === 'sourcemaps' && command === 'upload') { await sourcemapsUpload(ctx, rest, flags); return 0 }
+    if (group === 'symbols' && command === 'upload') { await symbolsUpload(ctx, rest, flags, CliError); return 0 }
     throw new CliError(`Unknown command "${positional.join(' ')}". Run ziplogger --help.`)
   } catch (e) {
     if (e instanceof CliError) { err(`error: ${e.message}`); return 1 }

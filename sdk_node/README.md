@@ -120,7 +120,7 @@ zl.sessionStatus   // 'ok', later 'exited' or 'crashed'
 `sessionDistinctId` (optional) counts crash-free users. `trackSessions: false` turns sessions off. A process ended with
 `process.exit()` keeps its last status (not crashed).
 
-## The `ziplogger` CLI: releases, deploys and source maps from CI
+## The `ziplogger` CLI: releases, deploys, source maps and symbol files from CI
 
 The package includes a command line for CI (0.6.0 and later). It needs a key with the **CI: releases and source maps**
 permission (Settings → API keys), created in the environment you deploy to.
@@ -133,6 +133,18 @@ npx ziplogger sourcemaps upload ./dist --release "$VERSION" --url-prefix "~/asse
 npx ziplogger releases finalize "$VERSION" --service web
 npx ziplogger releases deploy "$VERSION" --service web --name "deploy #42"
 ```
+
+For mobile and native crashes, upload the symbol files of each build: R8/ProGuard mappings, `.so` files with symbols
+and dSYMs. Name files or a build directory:
+
+```bash
+npx ziplogger symbols upload app/build/outputs/mapping/release/mapping.txt --uuid "$MAPPING_UUID"
+npx ziplogger symbols upload app/build/intermediates/merged_native_libs/release
+npx ziplogger symbols upload "$DWARF_DSYM_FOLDER_PATH"
+```
+
+`--uuid` is the ProGuard UUID in the app (`io.sentry.ProguardUuids`); without it a mapping is found by the ids in its
+content. The command waits for the server to process the files and exits 1 when none was stored.
 
 `releases new` sends `git rev-parse HEAD` and `git log <previous release's commit>..HEAD`. In a shallow clone it
 sends only the commit and ZipLogger reads the range from the connected GitHub or GitLab repository. `ziplogger --help`
