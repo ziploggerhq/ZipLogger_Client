@@ -19,7 +19,7 @@ export function el(name, props = {}, ...children) {
   return n
 }
 
-/** The Markdown subset as DOM nodes. `onLink(href)` is told which link was pressed. */
+/** The Markdown subset as DOM nodes: a text, or blocks already read from one. `onLink(href)` is told which link was pressed. */
 export function markdown(text, onLink) {
   const build = (nodes) => nodes.map((n) => {
     switch (n.type) {
@@ -35,7 +35,7 @@ export function markdown(text, onLink) {
       }
     }
   })
-  return el('div', { class: 'md' }, parseMarkdown(text).map((b) =>
+  return el('div', { class: 'md' }, (Array.isArray(text) ? text : parseMarkdown(text)).map((b) =>
     b.type === 'heading' ? el(`h${b.level + 2}`, {}, build(b.children))
       : b.type === 'list' ? el(b.ordered ? 'ol' : 'ul', {}, b.items.map((i) => el('li', {}, build(i))))
         : el('p', {}, build(b.children))))
@@ -80,7 +80,7 @@ label{display:block;margin:12px 0 4px;font-weight:600}input,textarea,select{widt
 textarea{min-height:84px;resize:vertical}.opt{display:flex;align-items:center;margin:0 0 6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-weight:400;cursor:pointer}
 .err{margin:8px 0 0;color:${l.dark ? '#fca5a5' : '#b91c1c'}}.mut{opacity:.7;font-size:13px}.bar{height:4px;margin:0 0 14px;border-radius:9px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}
 .scale{display:flex;gap:4px}.scale button{flex:1 1 0;min-width:22px;height:38px;padding:0;border:1px solid var(--line);border-radius:8px;background:none}.scale button[aria-checked=true],.scale button[aria-pressed=true]{background:var(--a);border-color:var(--a);color:var(--at)}.ends{display:flex;justify-content:space-between;gap:12px;margin-top:4px}
-@media (prefers-reduced-motion:no-preference){.in{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}`
+@media (prefers-reduced-motion:no-preference){.in{animation:in .18s ease-out}@keyframes in{from{opacity:0;translate:0 6px}}}`
 
 /**
  * A shadow root on the page with Engage's styles in it. `destroy()` removes it and everything registered with `on()`.
@@ -194,4 +194,4 @@ export function placeBeside(card, anchor, wanted, gap = 12) {
   return side
 }
 
-export { safeLink }
+export { safeLink, safeMedia }

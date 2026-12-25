@@ -192,6 +192,17 @@ export function parseMarkdown(text) {
   return blocks
 }
 
+/** The blocks as chat bubbles: every paragraph is one. A heading goes with what follows it, a list with what comes before it. */
+export function bubblesOf(text) {
+  const out = []
+  let last = null
+  for (const block of parseMarkdown(text)) {
+    if (out.length && (block.type === 'list' || last === 'heading')) out[out.length - 1].push(block); else out.push([block])
+    last = block.type
+  }
+  return out
+}
+
 const INLINE = /`([^`]+)`|!\[([^\]]*)\]\(\s*([^)\s]+)\s*\)|\[([^\]]+)\]\(\s*([^)\s]+)\s*\)|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s](?:[^*]*[^*\s])?)\*(?!\w)|(?<!\w)_([^_\s](?:[^_]*[^_\s])?)_(?!\w)/
 
 function inline(text, depth = 0) {

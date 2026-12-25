@@ -1,5 +1,6 @@
-// Messages and announcements: banner, modal, slide-in, tooltip and content placed inside the page.
-import { closeButton, el, find, image, look, markdown, modal, placeBeside, surface, video, visible, LAYER } from './dom.js'
+// Messages and announcements: banner, modal, slide-in, chat, tooltip and content placed inside the page.
+import { bubblesOf } from './rules.js'
+import { closeButton, el, find, image, look, markdown, modal, placeBeside, safeMedia, surface, video, visible, LAYER } from './dom.js'
 
 const CSS = `
 .banner{position:fixed;inset-inline:0;z-index:${LAYER};border-radius:0;padding:12px 56px 12px 20px;display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 2px 16px rgba(0,0,0,.18)}
@@ -11,6 +12,61 @@ const CSS = `
 .tip{position:fixed;z-index:${LAYER};width:max-content;max-width:min(var(--w),calc(100vw - 16px))}
 .flow{box-shadow:none;border:1px solid var(--line);max-height:none}
 dialog::backdrop{background:rgba(0,0,0,.55)}dialog.clear::backdrop{background:transparent}`
+
+// Every size follows the corner radius of the look, so a site with square corners gets a square chat.
+const CHAT = `
+.card.chat{display:flex;flex-direction:column;padding:0;overflow:hidden;max-height:min(620px,calc(100vh - 32px));border-radius:min(28px,calc(var(--r)*1.6));box-shadow:0 0 0 1px rgba(127,127,127,.25),0 18px 50px -8px rgba(0,0,0,.32)}
+.who{display:flex;align-items:center;gap:12px;flex:none;padding-block:14px;padding-inline:16px 56px;background:linear-gradient(135deg,var(--a),var(--a2));color:var(--at)}
+.who div *{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who b{font-size:16px;line-height:1.3}.who div span{font-size:13px;line-height:1.4}.who div{min-width:0}
+.who~.x{top:17px;inset-inline-end:14px;color:var(--at);opacity:.9}.who~.x:hover{background:color-mix(in srgb,var(--at) 20%,transparent)}.who~.x:focus-visible{outline-color:var(--at)}
+.face{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;overflow:hidden;background:var(--a);color:var(--at);font-weight:700;font-size:17px;line-height:1}.face img{width:100%;height:100%;object-fit:cover}
+.who .face{background:color-mix(in srgb,var(--at) 22%,transparent);box-shadow:0 0 0 2px color-mix(in srgb,var(--at) 45%,transparent)}
+.said{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px 16px 4px}.said:last-of-type{padding-bottom:18px}.said:focus-visible{outline-offset:-3px}
+.line{display:flex;align-items:flex-end;gap:8px;max-width:94%}.line>.face,.line>.gap{flex:none;width:28px;height:28px;font-size:13px}
+.bub{min-width:0;padding:10px 14px;border-radius:min(20px,calc(var(--r)*1.5));background:rgba(127,127,127,.15);overflow-wrap:anywhere}
+.line:not(:last-child) .bub{border-end-start-radius:min(6px,var(--r))}.line:not(:first-child) .bub{border-start-start-radius:min(6px,var(--r))}.line:last-child .bub{border-end-start-radius:min(4px,var(--r))}
+.bub h2{margin:0 0 2px;font-size:16px}.bub .sub{margin:0}.bub .sub+.md{margin-top:6px}.bub .md>:first-child{margin-top:0}.bub .md>:last-child{margin-bottom:0}.bub .tag{margin-bottom:6px}.bub .md a{color:var(--t);text-decoration-color:var(--a);text-decoration-thickness:2px;text-underline-offset:2px}
+.bub.pic{flex:1;padding:0;overflow:hidden}.bub.pic .media{margin:0;border-radius:0}.bub.pic img.media{height:auto;max-height:none}
+.ans{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none;max-height:calc(50vh - 16px);overflow:auto;padding:12px 16px 16px}
+.ans .btn{padding:9px 18px;border:1.5px solid var(--a);border-radius:min(99px,calc(var(--r)*9));color:var(--t);overflow-wrap:anywhere}.ans .btn.p{color:var(--at)}
+@media (hover:hover){.ans .btn:hover{background:color-mix(in srgb,var(--a) 12%,transparent)}.ans .btn.p:hover{background:var(--a2);border-color:var(--a2)}}
+@media (prefers-reduced-motion:no-preference){.chat.in{animation-duration:.26s}.line,.ans{animation:in .28s ease-out both}}`
+
+/** The second colour of the header: the accent moved away from its text, so what is written on it stays as readable. Both are #rrggbb. */
+function deeper(accent, on) {
+  const [a, o] = [accent, on].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)))
+  const light = ([r, g, b]) => r * 0.299 + g * 0.587 + b * 0.114
+  const to = light(o) > light(a) ? 0 : 255
+  return `rgb(${a.map((v) => Math.round(v * 0.78 + to * 0.22))})`
+}
+
+/** A message as somebody writing to the visitor: who it is, bubbles, and the buttons as answers. */
+function chat(m, ctx, label) {
+  const name = m.sender?.name?.trim()
+  const face = () => {
+    const box = el('span', { class: 'face', 'aria-hidden': 'true' })
+    const letter = () => box.replaceChildren(name ? [...name][0].toUpperCase() : '•')
+    const src = safeMedia(m.sender?.avatarUrl)
+    if (src) box.append(el('img', { src, alt: '', referrerpolicy: 'no-referrer', onerror: letter })); else letter()
+    return box
+  }
+  const [first, ...rest] = m.body ? bubblesOf(m.body) : []
+  const text = (blocks) => blocks && markdown(blocks, (href) => ctx.report('click', { target: href }))
+  const said = [
+    (m.versionLabel || m.title || m.subtitle || first) && el('div', { class: 'bub' }, m.versionLabel && el('span', { class: 'tag', text: m.versionLabel }),
+      m.title && el('h2', { text: m.title }), m.subtitle && el('p', { class: 'sub', text: m.subtitle }), text(first)),
+    ...rest.map((blocks) => el('div', { class: 'bub' }, text(blocks))),
+    ...[image(m.imageUrl, m.imageAlt), video(m.videoUrl, m.title)].map((n) => n && el('div', { class: 'bub pic' }, n)),
+  ].filter(Boolean)
+  const later = (i) => `animation-delay:${Math.min(i, 6) * 0.16 + 0.12}s`
+  const answers = [[m.primary, 'primary'], [m.secondary, 'secondary']].filter(([a]) => a)
+  return [
+    el('div', { class: 'who' }, face(), el('div', {}, el('b', { text: name || label }), m.sender?.role && el('span', { text: m.sender.role }))),
+    el('div', { class: 'said' }, said.map((b, i) => el('div', { class: 'line', style: later(i) }, i === said.length - 1 ? face() : el('span', { class: 'gap' }), b))),
+    answers.length > 0 && el('div', { class: 'ans', style: later(said.length) }, answers.map(([a, which]) =>
+      el('button', { type: 'button', class: which === 'primary' ? 'btn p' : 'btn', text: a.label, onclick: () => ctx.press(a, which) }))),
+  ]
+}
 
 /** The inside of a message; also what the notification center shows when one is opened. */
 export function messageContent(m, ctx) {
@@ -29,17 +85,17 @@ export function showMessage(experience, ctx) {
   const m = experience.message
   const style = experience.style || {}
   const l = look(ctx.theme, style)
-  const width = l.width || (m.format === 'tooltip' ? 300 : m.format === 'slidein' ? 360 : 480)
+  const width = l.width || (m.format === 'tooltip' ? 300 : m.format === 'slidein' ? 360 : m.format === 'chat' ? 380 : 480)
   const canClose = m.dismissible !== false
   const parent = m.format === 'inline' ? find(style.container) : null
   const anchor = m.format === 'tooltip' ? find(m.selector) : null
   if (m.format === 'inline' && !parent) return null
   if (m.format === 'tooltip' && !visible(anchor)) return null
 
-  const s = surface({ look: l, extra: CSS, parent, name: experience.kind })
+  const s = surface({ look: l, extra: m.format === 'chat' ? CSS + CHAT : CSS, parent, name: experience.kind })
   const x = canClose ? closeButton(ctx.labels.close, () => ctx.dismiss()) : null
-  const content = [messageContent(m, ctx), x]
   const label = m.title || m.subtitle || ctx.labels.message
+  const content = [m.format === 'chat' ? chat(m, ctx, ctx.labels.message) : messageContent(m, ctx), x]
 
   if (m.format === 'modal') {
     modal(s, content.flat(), { label, width, overlay: style.overlay !== false, onEscape: () => { if (canClose) ctx.dismiss() } })
@@ -65,9 +121,12 @@ export function showMessage(experience, ctx) {
   } else {
     const banner = m.format === 'banner'
     const place = banner ? (style.position === 'bottom' ? 'bottom' : 'top') : style.position || 'bottom_right'
-    const card = el('div', { class: `card in ${banner ? 'banner' : 'float'} ${place}`, role: banner ? 'region' : 'dialog', 'aria-label': label }, content)
+    const card = el('div', { class: `card in ${banner ? 'banner' : m.format === 'chat' ? 'float chat' : 'float'} ${place}`, role: banner ? 'region' : 'dialog', 'aria-label': label }, content)
     if (!banner) card.style.maxWidth = `${width}px`
+    if (m.format === 'chat') card.style.setProperty('--a2', deeper(l.accent, l.onAccent))
     s.body.append(card)
+    // A page that replaces its body puts the card back, which would play its entrance again.
+    s.whenBack(() => { for (const a of card.getAnimations?.({ subtree: true }) ?? []) a.finish() })
   }
   if (m.autoCloseSeconds) s.after(m.autoCloseSeconds * 1000, () => ctx.gone())
   return { close: () => s.destroy(), host: s.host }

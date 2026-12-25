@@ -1,7 +1,7 @@
 // Engage's decisions and its outbox (engage/rules.js, engage/outbox.js). What appears on a page is checked in a real browser.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answerProblem, askedQuestions, eventMatches, mayShow, onPage, pageMatches, parseMarkdown, safeLink, safeMedia, videoOf } from '../engage/rules.js'
+import { answerProblem, askedQuestions, bubblesOf, eventMatches, mayShow, onPage, pageMatches, parseMarkdown, safeLink, safeMedia, videoOf } from '../engage/rules.js'
 import { Outbox } from '../engage/outbox.js'
 import { attachEngage } from '../engage.js'
 
@@ -158,4 +158,14 @@ test('on a server Engage does nothing, and answers', async () => {
   assert.equal((await engage.push.requestPermission()).status, 'unsupported')
   assert.equal(engage.changelog.unread(), 0)
   engage.setUser({ traits: { a: 1 } }); engage.on('ready', () => {})(); engage.close()
+})
+
+test('a chat has one bubble for each paragraph; a heading stays with its text and a list with its introduction', () => {
+  const shape = (text) => bubblesOf(text).map((b) => b.map((x) => x.type).join('+'))
+  assert.deepEqual(shape('Hi\n\nThere\nyou'), ['paragraph', 'paragraph'])
+  assert.deepEqual(shape('New:\n- one\n- two\n\n## How\nLike this\n\nBye'), ['paragraph+list', 'heading+paragraph', 'paragraph'])
+  assert.deepEqual(shape('- alone'), ['list'])
+  assert.deepEqual(shape('## One\n## Two\n- x'), ['heading+heading+list'])
+  assert.deepEqual(shape(''), [])
+  assert.deepEqual(shape(undefined), [])
 })
