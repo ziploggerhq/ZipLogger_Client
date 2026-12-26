@@ -1,0 +1,35 @@
+// What the tests of the iOS SDK talk to, both LiveTests.swift and the sample app's UI tests.
+//   node sdk_ios/e2e/server.mjs
+// 15960: the stand-in for ZipLogger, the same one the Android SDK is tested with.
+// 15961: a server that does not behave: every path answers with one kind of trouble.
+import { createServer } from 'node:http'
+import { start } from '../../sdk_android/e2e/server.mjs'
+
+const zipLogger = await start(15960)
+// One request for each connection. Foundation on Linux waits for its whole timeout when a kept connection is hung up on under a POST.
+zipLogger.maxRequestsPerSocket = 1
+
+const followed = []
+createServer((req, res) => {
+  req.resume()
+  const json = { 'Content-Type': 'application/json' }
+  switch (new URL(req.url, 'http://x').pathname.split('/')[1]) {
+    // With the key and the secret in it, a request that follows this hands them to somebody else.
+    case 'redirect': res.writeHead(307, { Location: 'http://127.0.0.1:15961/followed' }); res.end(); break
+    case 'followed': followed.push(req.method); res.writeHead(200, json); res.end('{}'); break
+    case 'was-followed': res.writeHead(200, json); res.end(JSON.stringify(followed)); break
+    case 'large': res.writeHead(200, json); res.end(`{"x":"${'x'.repeat(3 << 20)}"}`); break
+    case 'large-unsaid': {
+      res.writeHead(200, json)          // no length: it only shows on the way
+      let n = 0
+      const more = () => { while (n++ < 60) if (!res.write('x'.repeat(65_536))) { res.once('drain', more); return } res.end() }
+      more()
+      break
+    }
+    case 'broken-off': res.writeHead(200, { ...json, 'Content-Length': 1000 }); res.write('{"enabled":'); setTimeout(() => req.socket.destroy(), 50); break
+    case 'cookie': res.writeHead(200, { ...json, 'Set-Cookie': 'a=b' }); res.end(JSON.stringify({ cookie: req.headers.cookie ?? null })); break
+    case 'hang-up': req.socket.destroy(); break
+    case 'silent': break
+    default: res.writeHead(404); res.end()
+  }
+}).listen(15961, '127.0.0.1', () => console.log('ready'))

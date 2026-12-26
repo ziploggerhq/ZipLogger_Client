@@ -1,0 +1,85 @@
+name: iOS SDK
+
+# Builds and tests the chat for iOS apps (sdk_ios). It publishes nothing: Swift Package Manager reads a tag of this repository.
+# No secrets and no access to any ZipLogger: a stand-in server on the runner answers the app.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'sdk_ios/**'
+      - 'Package.swift'
+      - 'sdk_mobile/**'
+      - 'sdk_android/e2e/server.mjs'
+      - '.github/workflows/ios-sdk.yml'
+  push:
+    branches: [main, mobile-chat]
+    paths:
+      - 'sdk_ios/**'
+      - 'Package.swift'
+      - 'sdk_mobile/**'
+      - 'sdk_android/e2e/server.mjs'
+      - '.github/workflows/ios-sdk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-sdk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tools
+        run: xcodebuild -version && swift --version
+      - name: The web look's page is the one its sources make
+        run: node sdk_mobile/webview/build.mjs --check
+      - name: Test the core
+        run: |
+          node sdk_ios/e2e/server.mjs & server=$!
+          trap 'kill $server' EXIT
+          sleep 2
+          ZL_LIVE=1 swift test
+      - name: Build for iOS
+        if: always()
+        run: xcodebuild build -scheme ZipLoggerChat -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet
+
+  # The two looks at the same time, each in its own simulator.
+  ui:
+    strategy:
+      fail-fast: false
+      matrix:
+        look: [native, web]
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: UI tests in a simulator
+        run: bash sdk_ios/e2e/run.sh
+        env:
+          LOOK: ${{ matrix.look }}
+          OUT: ${{ runner.temp }}/ios-sdk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-sdk-${{ matrix.look }}
+          path: |
+            ${{ runner.temp }}/ios-sdk/shots
+            ${{ runner.temp }}/ios-sdk/result.xcresult
+            ${{ runner.temp }}/ios-sdk/*.log
+          if-no-files-found: ignore
+          retention-days: 7
