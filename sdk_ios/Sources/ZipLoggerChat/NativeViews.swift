@@ -186,7 +186,7 @@ import ZipLoggerChatCore
 @MainActor final class LineCell: UITableViewCell {
     static let name = "line"
     private let words = label(.caption1)
-    private lazy var center = words.centerXAnchor.constraint(equalTo: contentView.centerXAnchor)
+    private lazy var centered = words.centerXAnchor.constraint(equalTo: contentView.centerXAnchor)
     private lazy var leading = words.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 18)
     private lazy var trailing = words.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -18)
     enum Side { case center, leading, trailing }
@@ -208,9 +208,9 @@ import ZipLoggerChatCore
         words.text = text
         words.textColor = UIColor(look.text, alpha: 0.7)
         words.textAlignment = side == .center ? .center : .natural
-        NSLayoutConstraint.deactivate([center, leading, trailing])
+        NSLayoutConstraint.deactivate([centered, leading, trailing])
         switch side {
-        case .center: center.isActive = true
+        case .center: centered.isActive = true
         case .leading: leading.isActive = true
         case .trailing: trailing.isActive = true
         }
