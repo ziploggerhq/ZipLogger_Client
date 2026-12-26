@@ -225,3 +225,21 @@ function inline(text, depth = 0) {
   }
   return out
 }
+
+/** Plain text with the addresses in it as links: [{ text, href? }]. For what people write, where nothing else is markup. */
+export function linked(text) {
+  const parts = []
+  let at = 0
+  for (const m of String(text ?? '').matchAll(/https?:\/\/[^\s<>"]{3,2000}/gi)) {
+    // The full stop after an address ends the sentence, and a bracket closes what was opened before it.
+    let url = m[0].replace(/[.,;:!?'*]+$/, '')
+    if (url.endsWith(')') && !url.includes('(')) url = url.replace(/[).,;:!?]+$/, '')
+    const href = safeLink(url)
+    if (!href) continue
+    if (m.index > at) parts.push({ text: text.slice(at, m.index) })
+    parts.push({ text: url, href })
+    at = m.index + url.length
+  }
+  if (at < String(text ?? '').length) parts.push({ text: String(text).slice(at) })
+  return parts
+}

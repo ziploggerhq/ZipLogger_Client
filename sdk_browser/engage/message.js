@@ -29,11 +29,12 @@ const CHAT = `
 .bub.pic{flex:1;padding:0;overflow:hidden}.bub.pic .media{margin:0;border-radius:0}.bub.pic img.media{height:auto;max-height:none}
 .ans{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none;max-height:calc(50vh - 16px);overflow:auto;padding:12px 16px 16px}
 .ans .btn{padding:9px 18px;border:1.5px solid var(--a);border-radius:min(99px,calc(var(--r)*9));color:var(--t);overflow-wrap:anywhere}.ans .btn.p{color:var(--at)}
+.say .err:empty{display:none}.say{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;flex:none;padding:0 16px 16px}.said+.say{padding-top:12px}.say textarea{flex:1;min-height:42px;max-height:120px;resize:none;padding:9px 12px;border-radius:min(20px,calc(var(--r)*1.5))}
 @media (hover:hover){.ans .btn:hover{background:color-mix(in srgb,var(--a) 12%,transparent)}.ans .btn.p:hover{background:var(--a2);border-color:var(--a2)}}
 @media (prefers-reduced-motion:no-preference){.chat.in{animation-duration:.26s}.line,.ans{animation:in .28s ease-out both}}`
 
 /** The second colour of the header: the accent moved away from its text, so what is written on it stays as readable. Both are #rrggbb. */
-function deeper(accent, on) {
+export function deeper(accent, on) {
   const [a, o] = [accent, on].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)))
   const light = ([r, g, b]) => r * 0.299 + g * 0.587 + b * 0.114
   const to = light(o) > light(a) ? 0 : 255
@@ -65,7 +66,29 @@ function chat(m, ctx, label) {
     el('div', { class: 'said' }, said.map((b, i) => el('div', { class: 'line', style: later(i) }, i === said.length - 1 ? face() : el('span', { class: 'gap' }), b))),
     answers.length > 0 && el('div', { class: 'ans', style: later(said.length) }, answers.map(([a, which]) =>
       el('button', { type: 'button', class: which === 'primary' ? 'btn p' : 'btn', text: a.label, onclick: () => ctx.press(a, which) }))),
+    m.reply && ctx.reply && writeBack(ctx),
   ]
+}
+
+/** The visitor's own words, for a workspace that has the chat: sending them opens it. */
+function writeBack(ctx) {
+  const field = el('textarea', { rows: 1, maxlength: 5000, 'aria-label': ctx.labels.writeMessage, placeholder: ctx.labels.writeMessage })
+  const error = el('p', { class: 'err', role: 'alert', style: 'flex-basis:100%;margin:0' })
+  let busy = false
+  const send = async () => {
+    const text = field.value.trim()
+    if (busy) return
+    if (!text) { field.focus(); return }
+    error.textContent = ''
+    // It stays here until the chat has it.
+    busy = true
+    const kept = await ctx.reply(text) === false
+    busy = false
+    if (kept) { error.textContent = ctx.labels.tryAgain; field.focus() }
+  }
+  field.addEventListener('input', () => { field.style.height = 'auto'; field.style.height = `${Math.min(120, field.scrollHeight + 2)}px` })
+  field.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send() } })
+  return el('div', { class: 'say' }, field, el('button', { type: 'button', class: 'btn p', text: ctx.labels.send, onclick: send }), error)
 }
 
 /** The inside of a message; also what the notification center shows when one is opened. */
@@ -128,6 +151,8 @@ export function showMessage(experience, ctx) {
     // A page that replaces its body puts the card back, which would play its entrance again.
     s.whenBack(() => { for (const a of card.getAnimations?.({ subtree: true }) ?? []) a.finish() })
   }
-  if (m.autoCloseSeconds) s.after(m.autoCloseSeconds * 1000, () => ctx.gone())
+  // Not while somebody is writing an answer in it.
+  const writing = () => [...s.root.querySelectorAll('textarea')].some((t) => t.value.trim())
+  if (m.autoCloseSeconds) s.after(m.autoCloseSeconds * 1000, () => { if (!writing()) ctx.gone() })
   return { close: () => s.destroy(), host: s.host }
 }

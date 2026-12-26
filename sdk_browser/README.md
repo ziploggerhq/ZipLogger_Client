@@ -214,7 +214,7 @@ detector.onVerdict((v) => console.log(v.classification, v.status))
 
 ## Engage
 
-Messages, product tours, checklists, surveys, NPS, announcements, changelog, feedback form and web push, made in the ZipLogger
+Messages, product tours, checklists, surveys, NPS, a two-way chat (0.16.0), announcements, changelog, feedback form and web push, made in the ZipLogger
 dashboard and shown in your product. From 0.14.0. Engage has to be switched on for your workspace.
 
 ```js
@@ -223,6 +223,7 @@ import { attachEngage } from '@ziplogger/browser/engage'
 const engage = attachEngage(zl)      // returns at once; loads what it needs later
 zl.identify('user_1', { plan: 'pro' })
 engage.feedback.open()
+engage.chat.open()                   // your team answers in ZipLogger → Engage → Chat
 ```
 
 `createUseEngage(React, zl, attachEngage)` from `@ziplogger/browser/react` is the hook. For push, serve `ziplogger-sw.js` at the top of

@@ -1,6 +1,6 @@
 /**
  * ZipLogger Engage for @ziplogger/browser: the messages, tours, checklists, surveys, NPS, announcements, changelog,
- * feedback form and push notifications that are set up in ZipLogger → Engage.
+ * feedback form, chat and push notifications that are set up in ZipLogger → Engage.
  *
  *   import { ZipLoggerBrowser } from '@ziplogger/browser'
  *   import { attachEngage } from '@ziplogger/browser/engage'
@@ -21,6 +21,7 @@ const SEEN = 'zl_eng_seen'
 const TOUR = 'zl_eng_tour'
 const TRAITS = 'zl_eng_traits'
 const PANELS = 'zl_eng_open'
+const CHAT = 'zl_eng_chat_open'
 const TOUR_KEPT_MS = 30 * 60_000
 const RECENT_EVENT_MS = 15_000
 
@@ -33,6 +34,8 @@ export const ENGAGE_LABELS = {
   feedbackGeneral: 'Other', feedbackThanks: 'Your feedback was sent.', email: 'Email', attach: 'Attach files', screenshot: 'Take a screenshot', remove: 'Remove',
   tooManyFiles: 'You can attach 3 files.', fileTooLarge: 'A file can be at most 5 MB.', tryAgain: 'That did not work. Please try again.', retry: 'Try again',
   announcements: "What's new", changelog: 'Changelog', noNews: 'Nothing new right now.', noPosts: 'No posts yet.', unread: 'New', removeItem: 'Remove', loading: 'Loading…', more: 'Show more', allPosts: 'See all updates',
+  chat: 'Chat', conversation: 'Conversation', conversations: 'Conversations', newConversation: 'New conversation', writeMessage: 'Write a message…', you: 'You', team: 'Support', older: 'Earlier messages',
+  notSent: 'Not sent.', chatEmail: 'Your email, in case you leave before we answer (optional)',
   pick: 'Click the element you want. Escape cancels.',
 }
 
@@ -93,7 +96,7 @@ class Engage {
     const on = (target, type, fn, o) => { target.addEventListener(type, fn, o); this.undo.push(() => target.removeEventListener(type, fn, o)) }
     on(document, 'visibilitychange', () => {
       if (document.visibilityState === 'hidden') void this.outbox.flush(true)
-      else { this.outbox.schedule(0); if (this.stale) this.askSoon(0) }
+      else { this.outbox.schedule(0); if (this.stale) this.askSoon(0); this.talk?.soon(0) }
     })
     on(window, 'pagehide', () => void this.outbox.flush(true))
     on(window, 'online', () => { this.outbox.schedule(0); if (!this.config || this.stale) this.askSoon(0) })
@@ -193,13 +196,14 @@ class Engage {
     const first = !this.config || this.answered !== this.me()
     this.answered = this.me()
     this.config = d
-    if (!d.enabled) { this.live.clear(); this.queue = []; this.closeAll(); this.launchers(); this.ready(false); return }
+    if (!d.enabled) { this.live.clear(); this.queue = []; this.closeAll(); this.syncChat(); this.launchers(); this.ready(false); return }
     const refresh = new Set((d.refreshEvents || []).map(eventName))
     this.refreshOn = refresh
     this.live = new Map((d.experiences || []).map((e) => [e.id, e]))
     this.queue = this.queue.filter((q) => this.live.has(q.exp.id))
     this.syncChecklist()
     this.pageTasks()
+    this.syncChat(first)
     this.launchers()
     if (first) await this.resumeTour()
     this.ready(true)
@@ -420,7 +424,7 @@ class Engage {
     this.after(gap, () => this.pump())
   }
 
-  closeAll() { for (const slot of [...this.open.keys()]) this.release(slot); this.launcher?.close(); this.launcher = null; this.launcherState = null; this.center?.close(); this.center = null }
+  closeAll() { for (const slot of [...this.open.keys()]) this.release(slot); this.launcher?.close(); this.launcher = null; this.launcherState = null; this.center?.close(); this.center = null; this.chatPanel?.close() }
 
   /** Draws it. Resolves to true when it is on screen. */
   async render(exp, { auto = false, startAt = 0, resumed = false, preview = false } = {}) {
@@ -443,6 +447,17 @@ class Engage {
           if (!slot.startsWith('inline') || action.type === 'dismiss') close()
           if (!preview) this.act(action, exp)
         },
+        // An answer in the visitor's own words, where the workspace has the chat. In the dashboard's preview it goes nowhere.
+        reply: preview ? close : this.config?.chat && (async (text) => {
+          const talk = await this.guard(() => this.chatStore())
+          if (!talk) return false
+          report('click', { target: 'reply' })
+          talk.begin(exp.id)
+          this.say(talk, text)
+          close()
+          void this.openChat()
+          return true
+        }),
       }
       if (exp.kind === 'tour') {
         o.view = module.showTour(exp, { ...ctx, ...this.tourContext(exp, preview), done: (action) => { if (!preview) keep(this.session, TOUR, null); close(); if (action === 'complete') this.evaluate() } }, startAt)
@@ -497,6 +512,7 @@ class Engage {
   preload(exp) {
     const actions = [exp.message?.primary, exp.message?.secondary, ...(exp.checklist?.tasks || []).map((t) => t.action)]
     if (actions.some((a) => a?.type === 'push_permission')) void import('./engage/push.js').catch(() => {})
+    if (this.config?.chat && (exp.message?.reply || actions.some((a) => a?.type === 'chat'))) void import('./engage/chat.js').catch(() => {})
   }
 
   act(action, exp) {
@@ -509,6 +525,7 @@ class Engage {
         break
       case 'changelog': void this.openCenter('changelog'); break
       case 'feedback': void this.openFeedback(); break
+      case 'chat': void this.openChat({ experienceId: exp.id }); break
       case 'push_permission': void this.guard(async () => this.emit('push', await (await this.pushClient()).request())); break
       default: break
     }
@@ -720,20 +737,83 @@ class Engage {
     }))
   }
 
+  // ---- the chat -----------------------------------------------------------------------------------------------------
+
+  /** Follows what the workspace has switched on, and brings back what was open on the page before. */
+  syncChat(first) {
+    const verified = !!this.config?.identity?.verified
+    const proven = verified && !this.wasVerified
+    this.wasVerified = verified
+    if (!this.config?.enabled || !this.config.chat) { this.talk?.stop(); this.talk = null; this.chatPanel?.close(); return }
+    // Whoever is proven to be somebody now may have conversations from another device.
+    if (this.talk) { this.chatPanel?.draw(); if (this.talk.unsent.some((m) => m.state === 'sending')) void this.talk.flush(); if (first || proven) this.talk.soon(0); return }
+    this.guard(async () => {
+      const talk = await this.chatStore()
+      if (!talk) return
+      if (talk.unsent.length) void talk.flush()
+      if (json(this.session, CHAT, false) && innerWidth > 480) await this.openChat({ quiet: true }); else talk.soon(0)
+    })
+  }
+
+  async chatStore() {
+    const { Conversations } = await import('./engage/conversations.js')
+    if (this.stopped || !this.config?.enabled || !this.config.chat) return null
+    return (this.talk ??= new Conversations({
+      local: this.local, session: this.session, newId: uuid,
+      post: (path, body) => this.post(path, { ...this.caller(), ...body }),
+      who: () => ({ key: this.client.identity.userId ? fingerprint(this.client.identity.userId) : null, verified: !!this.config?.identity?.verified }),
+      screen: () => ({ open: !!this.chatPanel, seeing: this.chatPanel?.seeing(), awake: document.visibilityState !== 'hidden' }),
+      changed: () => { this.chatPanel?.draw(); this.launchers() },
+      arrived: (c) => this.emit('chat_message', { conversation: c.id, unread: c.unread }),
+    }))
+  }
+
+  say(talk, text, email) { void talk.send(text, email); this.emit('chat_sent', { conversation: talk.current() }) }
+
+  /** `message` is put in the box. `experienceId`: the message being answered, in a conversation of its own. */
+  async openChat({ message, experienceId, quiet } = {}) {
+    if (!this.config?.enabled || !this.config.chat) return false
+    return !!(await this.guard(async () => {
+      const [{ showChat }, talk] = await Promise.all([import('./engage/chat.js'), this.chatStore()])
+      if (!talk) return false
+      if (experienceId) talk.begin(experienceId)
+      else if (!talk.current() && talk.list().length === 1) talk.open(talk.list()[0].id)
+      if (message) { talk.draft = String(message); this.chatPanel?.close() }
+      if (!this.chatPanel) {
+        this.center?.close()
+        this.chatPanel = showChat({
+          theme: this.config.theme || {}, labels: this.labels, chat: () => this.config?.chat, quiet,
+          draft: () => talk.draft, keepDraft: (t) => { talk.draft = t; talk.keep() },
+          store: { current: () => talk.current(), list: () => talk.list(), messages: () => talk.messages(), more: () => talk.more(), open: (id) => talk.open(id), older: () => talk.older(), begin: () => talk.begin(),
+            send: (text, email) => this.say(talk, text, email), again: (id) => void talk.again(id),
+            // Asked once, of somebody the site has not named, with their first message.
+            wantsEmail: () => !!this.config?.chat?.askEmail && !this.client.identity.userId && !talk.messages().length },
+          closed: () => { this.chatPanel = null; if (!this.stopped) keep(this.session, CHAT, null); this.talk?.soon(1000) },
+        })
+        keep(this.session, CHAT, true)
+      } else this.chatPanel.draw()
+      talk.soon(0)
+      return true
+    }))
+  }
+
   launchers() {
     const t = this.config?.theme || {}
     const news = this.config?.enabled && t.notificationLauncher && (this.config.changelog || this.centerItems().length > 0)
     const feedback = this.config?.enabled && t.feedbackLauncher && this.config.feedback
-    const state = JSON.stringify([!!news, !!feedback, news ? this.unread() : 0, t, !!this.checklist])
+    const chat = this.config?.enabled && this.config.chat?.launcher
+    const waiting = chat ? this.talk?.unread() || 0 : 0
+    const state = JSON.stringify([!!news, !!feedback, news ? this.unread() : 0, t, !!this.checklist, !!chat, waiting])
     if (state === this.launcherState) return
     this.launcherState = state
     this.guard(async () => {
-      if (!news && !feedback) { this.launcher?.close(); this.launcher = null; return }
+      if (!news && !feedback && !chat) { this.launcher?.close(); this.launcher = null; return }
       const { showLaunchers } = await import('./engage/center.js')
       if (this.launcherState !== state || this.stopped) return
       this.launcher?.close()
       this.launcher = showLaunchers({ theme: t }, [news && { label: this.labels.announcements, badge: this.unread(), onclick: () => void this.openCenter() },
-        feedback && { label: this.labels.feedback, onclick: () => void this.openFeedback() }].filter(Boolean), !!this.checklist)
+        feedback && { label: this.labels.feedback, onclick: () => void this.openFeedback() },
+        chat && { chat: true, label: this.config.chat.title || this.labels.chat, badge: waiting, onclick: () => void this.openChat() }].filter(Boolean), !!this.checklist)
     })
   }
 
@@ -748,6 +828,7 @@ class Engage {
   identityChanged(properties) {
     const { userId } = this.client.identity
     const other = this.who && this.who !== userId      // somebody else, not an anonymous visitor who signed in
+    const same = (this.who || null) === (userId || null)
     this.who = userId
     if (!other && userId) {
       const tour = json(this.session, TOUR, null)
@@ -770,6 +851,12 @@ class Engage {
       this.closeAll()
       this.checklist?.view?.close()
       this.checklist = null
+    }
+    if (this.talk && !same) {
+      this.talk.reset()
+      this.chatPanel?.draw()
+      this.launchers()
+      this.talk.soon(300)
     }
     this.generation++
     if (properties) { this.traits = { ...this.traits, ...properties }; this.noteTraits(properties) }
@@ -820,6 +907,7 @@ class Engage {
     this.stopped = true
     this.checklist?.view?.close()
     this.feedbackForm?.close()
+    this.talk?.stop()
     for (const w of this.waits) w.stop()
     for (const t of this.timers) clearTimeout(t)
     for (const t of [this.askTimer, this.ttl, this.second]) clearTimeout(t)
@@ -852,6 +940,9 @@ function surfaceOf(e) {
     feedback: { open: async (preset) => (e ? e.openFeedback(preset) : false), submit: async (f) => (e ? e.submitFeedback(f) : { ok: false }) },
     announcements: { open: async () => (e ? e.openCenter('announcements') : false), unread: () => (e ? e.centerItems().filter((i) => !i.state?.read).length : 0) },
     changelog: { open: async () => (e?.config?.changelog ? e.openCenter('changelog') : false), unread: () => e?.config?.changelog?.unread || 0 },
+    chat: {
+      open: async (preset) => (e ? e.openChat({ message: preset?.message }) : false), close: () => e?.chatPanel?.close(), isOpen: () => !!e?.chatPanel, unread: () => e?.talk?.unread() || 0,
+    },
     push: {
       requestPermission: async () => (e ? (await e.pushClient()).request() : { status: 'unsupported' }),
       unsubscribe: async () => (e ? (await e.pushClient()).unsubscribe() : { status: 'unsupported' }),

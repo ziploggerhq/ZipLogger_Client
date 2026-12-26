@@ -83,6 +83,15 @@ export interface EngageClient {
     /** Sends feedback from a form of your own. */
     submit(feedback: FeedbackInput): Promise<{ ok: boolean; id?: string; message?: string }>
   }
+  /** The two-way chat. Does nothing, and answers false, while it is switched off in ZipLogger → Engage → Settings. */
+  chat: {
+    /** `message` is put in the box for the visitor to send. */
+    open(preset?: { message?: string }): Promise<boolean>
+    close(): void
+    isOpen(): boolean
+    /** Answers of your team that this visitor has not seen. */
+    unread(): number
+  }
   announcements: { open(): Promise<boolean>; unread(): number }
   changelog: { open(): Promise<boolean>; unread(): number }
   push: {
@@ -98,7 +107,7 @@ export interface EngageClient {
   /** Nothing appears by itself until `resume()`. */
   pause(): void
   resume(): void
-  /** `ready`, `impression`, `click`, `dismiss`, `start`, `step`, `complete`, `abandon`, `task_complete`, `response`, `feedback`, `push`, `closed`, `error`, or `*` for all. Returns a function that stops listening. */
+  /** `ready`, `impression`, `click`, `dismiss`, `start`, `step`, `complete`, `abandon`, `task_complete`, `response`, `feedback`, `chat_sent`, `chat_message` (your team answered), `push`, `closed`, `error`, or `*` for all. Returns a function that stops listening. */
   on(type: string, listener: (detail: EngageEventDetail, type: string) => void): () => void
   /** Removes everything from the page and stops. */
   close(): void
@@ -114,6 +123,7 @@ export declare const ENGAGE_LABELS: {
   feedbackGeneral: string; feedbackThanks: string; email: string; attach: string; screenshot: string; remove: string
   tooManyFiles: string; fileTooLarge: string; tryAgain: string; retry: string
   announcements: string; changelog: string; noNews: string; noPosts: string; unread: string; removeItem: string; loading: string; more: string; allPosts: string
+  chat: string; conversation: string; conversations: string; newConversation: string; writeMessage: string; you: string; team: string; older: string; notSent: string; chatEmail: string
   pick: string
 }
 

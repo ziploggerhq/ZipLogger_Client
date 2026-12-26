@@ -1,5 +1,5 @@
 // The panel with announcements and the changelog, and the buttons that open it and the feedback form.
-import { closeButton, el, image, look, markdown, surface, video, LAYER } from './dom.js'
+import { chatIcon, closeButton, el, image, look, markdown, surface, video, LAYER } from './dom.js'
 import { messageContent } from './message.js'
 
 const PANEL = `.panel{position:fixed;z-index:${LAYER};top:0;bottom:0;right:0;width:400px;max-width:100vw;max-height:none;border-radius:0;padding:20px}.panel.l{right:auto;left:0}
@@ -8,6 +8,7 @@ article{padding:16px 0;border-bottom:1px solid var(--line)}article h2{margin:0 0
 .item{display:block;width:100%;padding:14px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:start}.item b{display:block}`
 const LAUNCH = `.l{position:fixed;z-index:${LAYER - 20};bottom:16px;right:16px;display:flex;gap:10px}.l.left{right:auto;left:16px}.l.up{bottom:76px}
 .l button{position:relative;height:44px;min-width:44px;padding:0 14px;border:0;border-radius:99px;background:var(--a);color:var(--at);font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.l button.round{display:grid;place-items:center;width:52px;height:52px;padding:0}.l{align-items:flex-end}
 .badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;padding:0 5px;border-radius:99px;background:#dc2626;color:#fff;font-size:12px;line-height:20px;text-align:center}`
 
 const day = (iso, language) => { try { return new Date(iso).toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric' }) } catch { return '' } }
@@ -64,11 +65,11 @@ export function showCenter(ctx, tab = 'announcements') {
   return { close }
 }
 
-/** The always-visible buttons. `buttons`: [{ label, badge, onclick }]. */
+/** The always-visible buttons. `buttons`: [{ label, badge, onclick, chat }]; the chat's is a picture. */
 export function showLaunchers(ctx, buttons, raised) {
   const s = surface({ look: look(ctx.theme), extra: LAUNCH, name: 'launcher' })
   const left = (ctx.theme?.launcherPosition || '').endsWith('left')
   s.body.append(el('div', { class: `l ${left ? 'left' : ''} ${raised ? 'up' : ''}` }, buttons.map((b) =>
-    el('button', { type: 'button', onclick: b.onclick, 'aria-label': b.badge ? `${b.label} (${b.badge})` : b.label }, b.label, b.badge > 0 && el('span', { class: 'badge', text: b.badge > 99 ? '99+' : String(b.badge) })))))
+    el('button', { type: 'button', class: b.chat && 'round', title: b.chat && b.label, onclick: b.onclick, 'aria-label': b.badge ? `${b.label} (${b.badge})` : b.label }, b.chat ? chatIcon() : b.label, b.badge > 0 && el('span', { class: 'badge', text: b.badge > 99 ? '99+' : String(b.badge) })))))
   return { close: () => s.destroy() }
 }

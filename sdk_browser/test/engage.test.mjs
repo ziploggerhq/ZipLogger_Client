@@ -1,7 +1,8 @@
 // Engage's decisions and its outbox (engage/rules.js, engage/outbox.js). What appears on a page is checked in a real browser.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answerProblem, askedQuestions, bubblesOf, eventMatches, mayShow, onPage, pageMatches, parseMarkdown, safeLink, safeMedia, videoOf } from '../engage/rules.js'
+import { answerProblem, askedQuestions, bubblesOf, eventMatches, linked, mayShow, onPage, pageMatches, parseMarkdown, safeLink, safeMedia, videoOf } from '../engage/rules.js'
+import { Conversations } from '../engage/conversations.js'
 import { Outbox } from '../engage/outbox.js'
 import { attachEngage } from '../engage.js'
 
@@ -168,4 +169,202 @@ test('a chat has one bubble for each paragraph; a heading stays with its text an
   assert.deepEqual(shape('## One\n## Two\n- x'), ['heading+heading+list'])
   assert.deepEqual(shape(''), [])
   assert.deepEqual(shape(undefined), [])
+})
+
+test('what people write: only http addresses become links, without the full stop after them', () => {
+  assert.deepEqual(linked('See https://a.example/x?y=1. Or (http://b.example)!'), [{ text: 'See ' }, { text: 'https://a.example/x?y=1', href: 'https://a.example/x?y=1' }, { text: '. Or (' }, { text: 'http://b.example', href: 'http://b.example' }, { text: ')!' }].map((p) => (p.href ? { ...p, href: safeLink(p.text) } : p)))
+  for (const plain of ['javascript:alert(1)', '<a href="x">y</a>', 'data:text/html,x', '', 'https://']) assert.ok(linked(plain).every((p) => !p.href), plain)
+  assert.equal(linked('שלום https://a.example ולהתראות').map((p) => p.text).join(''), 'שלום https://a.example ולהתראות')
+})
+
+// ---- the chat's store ---------------------------------------------------------------------------------------------------
+
+/** A browser with a server that answers what `handle` says. Time only passes when the test says so. */
+function chat(handle, { user = null, verified = false, local = memory(), session = memory(), open = true } = {}) {
+  const calls = []
+  const timers = []
+  let n = 0
+  const env = { user, verified, open, awake: true, now: Date.parse('2026-12-26T10:00:00Z') }
+  const c = new Conversations({
+    local, session, newId: () => `id-${String(++n).padStart(4, '0')}-abcdefghijkl`, now: () => env.now,
+    post: async (path, body) => { calls.push({ path: path.split('/').at(-1), ...body }); return handle(path.split('/').at(-1), body, calls) },
+    who: () => ({ key: env.user, verified: env.verified }), screen: () => ({ open: env.open, seeing: env.open && c.current(), awake: env.awake }),
+    arrived: (x) => { env.arrived = x.id }, later: (ms, fn) => { timers.push({ ms, fn }); return timers.length }, cancel: (i) => { if (i) timers[i - 1] = null },
+  })
+  const settle = () => new Promise((r) => setImmediate(() => setImmediate(() => setImmediate(r))))
+  /** Runs what waits, and says how long it would have waited. */
+  const pass = async () => { const waiting = timers.splice(0, timers.length, ...timers.map(() => null)).filter(Boolean); for (const t of waiting) t.fn(); await settle(); return waiting.map((t) => t.ms) }
+  return { c, calls, env, local, session, settle, pass, waiting: () => timers.filter(Boolean).map((t) => t.ms) }
+}
+const row = (id, more = {}) => ({ id, status: 'open', unread: 0, lastFrom: 'visitor', preview: 'x', lastMessageAt: '2026-12-26T09:59:00Z', ...more })
+const ok = (data) => ({ ok: true, status: 200, data })
+const saved = (b, n = 1) => ok({ conversation: row(b.conversation), message: { n, id: b.id, from: 'visitor', text: b.message, at: '2026-12-26T10:00:00Z' } })
+
+test('a visitor who never wrote costs no request; the first message makes the secret and starts the conversation', async () => {
+  let n = 0
+  const x = chat((path, b) => (path === 'messages' ? saved(b, ++n) : path === 'conversations' ? ok({ conversations: [] }) : ok({ conversation: row(b.conversation), messages: [], more: false })))
+  x.c.soon(0); await x.pass()
+  assert.deepEqual([x.calls, x.waiting()], [[], []])
+  void x.c.send('one'); void x.c.send('two', 'a@b.co')
+  assert.deepEqual(x.c.messages().map((m) => [m.text, m.state]), [['one', 'sending'], ['two', 'sending']])
+  await x.settle(); await x.settle()
+  const sent = x.calls.filter((c) => c.path === 'messages')
+  assert.deepEqual(sent.map((c) => [c.message, c.start]), [['one', true], ['two', false]])
+  assert.equal(new Set(sent.map((c) => c.token)).size, 1)
+  assert.match(sent[0].token, /^[a-z0-9]{32,128}$/i)
+  assert.deepEqual(x.c.messages().map((m) => [m.text, m.state]), [['one', undefined], ['two', undefined]])
+})
+
+test('a message is tried again with the same id, then waits for the visitor; what follows it does not overtake it', async () => {
+  let up = false
+  const x = chat((path, b) => (path !== 'messages' ? ok({ conversations: [] }) : up ? saved(b, b.message === 'one' ? 1 : 2) : { ok: false, status: 0 }))
+  void x.c.send('one'); void x.c.send('two')
+  await x.settle(); await x.pass(); await x.pass()
+  assert.deepEqual(x.c.messages().map((m) => m.state), ['failed', 'failed'])
+  assert.deepEqual([...new Set(x.calls.map((c) => c.message))], ['one'])
+  assert.equal(new Set(x.calls.map((c) => c.id)).size, 1)
+  up = true
+  for (const m of x.c.messages()) void x.c.again(m.id)
+  await x.settle(); await x.settle()
+  assert.deepEqual(x.c.messages().map((m) => [m.text, m.state]), [['one', undefined], ['two', undefined]])
+})
+
+test('written just before the page was left: the next page sends it, once', async () => {
+  const first = chat(() => new Promise(() => {}))
+  void first.c.send('bye')
+  // The visitor who has a name now is the same one.
+  assert.deepEqual(chat(() => ok({}), { session: first.session, user: 'dana' }).c.messages().map((m) => m.text), ['bye'])
+  const next = chat((path, b) => (path === 'messages' ? saved(b) : ok({ conversations: [] })), { local: first.local, session: first.session })
+  assert.deepEqual(next.c.messages().map((m) => m.text), ['bye'])
+  await next.c.flush()
+  assert.deepEqual([next.calls[0].id, next.calls[0].token], [first.calls[0].id, first.calls[0].token])
+  // For somebody else on the same tab it is not there.
+  const dana = chat(() => new Promise(() => {}), { user: 'dana' })
+  void dana.c.send('mine')
+  for (const user of ['gil', null]) assert.deepEqual(chat(() => ok({}), { session: dana.session, user }).c.messages(), [])
+})
+
+test('a deleted conversation: what is written next starts another one', async () => {
+  const x = chat((path, b) => (path === 'messages' ? (b.start ? saved(b) : { ok: false, status: 404 }) : ok({ conversations: [] })))
+  x.c.rows = [row('old-one')]; x.c.at = 'old-one'; x.c.secret(true)
+  await x.c.send('Hello?')
+  const [before, after] = x.calls.filter((c) => c.path === 'messages')
+  assert.deepEqual([before.conversation, before.start, after.start], ['old-one', false, true])
+  assert.notEqual(after.conversation, 'old-one')
+  assert.equal(x.c.current(), after.conversation)
+  assert.deepEqual(x.c.list().map((c) => c.id), [after.conversation])
+})
+
+test('each person has their own secret, and what was written before signing in comes along', async () => {
+  const x = chat((path, b) => (path === 'messages' ? saved(b) : ok({ conversations: [] })))
+  await x.c.send('hi')
+  const anonymous = x.calls[0].token
+  x.env.user = 'dana'; x.c.reset()
+  assert.deepEqual(x.c.secret(false), { token: anonymous, earlier: undefined })
+  // Somebody else on this browser starts with nothing.
+  x.env.user = 'gil'; x.c.reset()
+  assert.equal(x.c.secret(false), null)
+  // Dana wrote again before signing in: her secret stays, the other is handed over once.
+  x.env.user = null; x.c.reset()
+  await x.c.send('me again')
+  const second = x.calls.at(-1).token
+  assert.notEqual(second, anonymous)
+  x.env.user = 'dana'; x.c.reset()
+  await x.c.look()
+  assert.deepEqual([x.calls.at(-1).token, x.calls.at(-1).earlier], [anonymous, second])
+  assert.deepEqual(x.c.secret(false), { token: anonymous, earlier: undefined })
+})
+
+test('how often it looks: seconds while it is read, seldom when closed, never in the background, and less after a failure', async () => {
+  let status = 200
+  const x = chat((path, b) => (status !== 200 ? { ok: false, status } : path === 'conversations' ? ok({ conversations: [row('c1')] }) : ok({ conversation: row('c1'), messages: b.after ? [] : [{ n: 1, id: 'm1', from: 'visitor', text: 'x' }], more: false })))
+  x.c.secret(true); x.c.at = 'c1'
+  await x.c.look()
+  assert.deepEqual(x.waiting(), [4000])
+  await x.pass()
+  assert.deepEqual(x.calls.map((c) => c.path), ['conversations', 'thread', 'thread'])
+  assert.deepEqual(x.calls.map((c) => c.after), [undefined, undefined, 1])
+  x.env.open = false; await x.pass(); assert.deepEqual(x.waiting(), [30_000])
+  x.env.now += 5 * 3_600_000; await x.pass(); assert.deepEqual(x.waiting(), [120_000])
+  x.env.now += 30 * 86_400_000; await x.pass(); assert.deepEqual(x.waiting(), [])
+  x.env.open = true
+  status = 503; await x.c.look(); assert.deepEqual(x.waiting(), [5000]); await x.pass(); assert.deepEqual(x.waiting(), [10_000])
+  status = 403; await x.pass(); assert.deepEqual(x.waiting(), [900_000])
+  status = 200; x.env.awake = false; await x.pass(); assert.deepEqual(x.waiting(), [])
+})
+
+test('an answer is told once: from the list while the panel is closed, from the thread while it is open', async () => {
+  let unread = 0
+  const messages = [{ n: 1, id: 'm1', from: 'visitor', text: 'x' }]
+  const x = chat((path, b) => (path === 'conversations' ? ok({ conversations: [row('c1', { unread })] }) : ok({ conversation: row('c1'), messages: messages.filter((m) => m.n > (b.after || 0)), more: false })))
+  x.c.secret(true); x.c.at = 'c1'; x.env.open = false
+  await x.c.look(); assert.equal(x.env.arrived, undefined)
+  unread = 1; await x.c.look(); assert.equal(x.env.arrived, 'c1'); assert.equal(x.c.unread(), 1)
+  x.env.arrived = undefined; await x.c.look(); assert.equal(x.env.arrived, undefined)
+  messages.push({ n: 3, id: 'm3', from: 'team', text: 'y' })
+  x.env.open = true; await x.c.look()
+  assert.equal(x.c.unread(), 0); assert.equal(x.env.arrived, undefined)
+  unread = 0
+  messages.push({ n: 4, id: 'm4', from: 'team', text: 'z' }); await x.c.look()
+  assert.equal(x.env.arrived, 'c1')
+  assert.deepEqual(x.c.messages().map((m) => m.n), [1, 3, 4])
+})
+
+test('both sides write at once: an answer saved just before the visitor\'s message is still fetched', async () => {
+  const messages = [{ n: 1, id: 'm1', from: 'visitor', text: 'x' }]
+  const x = chat((path, b) => {
+    if (path === 'conversations') return ok({ conversations: [row('c1')] })
+    if (path === 'thread') return ok({ conversation: row('c1'), messages: messages.filter((m) => m.n > (b.after || 0)), more: false })
+    messages.push({ n: 3, id: b.id, from: 'visitor', text: b.message })
+    return ok({ conversation: row('c1', { unread: 1 }), message: messages.at(-1) })
+  })
+  x.c.secret(true); x.c.at = 'c1'
+  await x.c.look()
+  messages.push({ n: 2, id: 'm2', from: 'team', text: 'y' })
+  await x.c.send('me too')
+  assert.equal(x.env.arrived, 'c1')
+  await x.c.look()
+  assert.deepEqual(x.c.messages().map((m) => m.n), [1, 2, 3])
+})
+
+test('somebody signs in while a request is on its way: looking goes on, and what they had not sent goes out', async () => {
+  let free
+  const x = chat((path, b) => (path === 'messages' ? saved(b) : path === 'conversations' && !free ? new Promise((r) => { free = () => r(ok({ conversations: [] })) }) : ok({ conversations: [] })))
+  x.c.secret(true)
+  const first = x.c.look()
+  x.env.user = 'dana'; x.c.reset(); x.c.soon(300); await x.pass()
+  free(); await first
+  assert.deepEqual(x.waiting(), [0])
+  await x.pass()
+  assert.equal(x.waiting().length, 1)
+
+  const stuck = chat(() => new Promise(() => {}))
+  void stuck.c.send('bye')
+  const next = chat((path, b) => (path === 'messages' ? saved(b) : ok({ conversations: [] })), { local: stuck.local, session: memory() })
+  next.c.session = stuck.session; next.env.user = 'dana'; next.c.reset()
+  await next.c.flush()
+  assert.deepEqual(next.c.messages().map((m) => [m.text, m.state]), [['bye', undefined]])
+})
+
+test('a list that was on its way when a conversation started does not take it away', async () => {
+  let free
+  const x = chat((path, b) => (path === 'messages' ? saved(b) : new Promise((r) => { free = () => r(ok({ conversations: [] })) })))
+  x.c.secret(true)
+  const look = x.c.look()
+  await x.c.send('new here')
+  free(); await look
+  assert.deepEqual(x.c.messages().map((m) => m.text), ['new here'])
+  assert.ok(x.c.current())
+})
+
+test('an answer that breaks off is an answer that did not come', async () => {
+  let broken = true
+  const x = chat((path, b) => (broken ? { ok: true, status: 200, data: null } : path === 'messages' ? saved(b) : ok({ conversations: [] })))
+  x.c.secret(true)
+  await x.c.look()
+  assert.deepEqual([x.c.looking, x.waiting()], [false, [5000]])
+  void x.c.send('one'); await x.settle(); await x.pass(); await x.pass()
+  assert.deepEqual(x.c.messages().map((m) => m.state), ['failed'])
+  broken = false; void x.c.again(x.c.messages()[0].id); await x.settle()
+  assert.deepEqual(x.c.messages().map((m) => m.state), [undefined])
 })

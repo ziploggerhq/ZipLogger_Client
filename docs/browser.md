@@ -256,7 +256,7 @@ export class ZipLoggerErrorHandler implements ErrorHandler {
 
 ZipLogger Engage shows content your team makes in the dashboard inside your product: messages, product tours, onboarding
 checklists, surveys, NPS, announcements, a changelog, a feedback form and browser push notifications. It needs
-`@ziplogger/browser` 0.14.0 or later, and Engage switched on for your workspace. A site that does not import it does not load it. Messages in the chat format need 0.15.0; an older version shows them as a plain card without the sender.
+`@ziplogger/browser` 0.14.0 or later, and Engage switched on for your workspace. A site that does not import it does not load it. Messages in the chat format need 0.15.0; an older version shows them as a plain card without the sender. The two-way chat needs 0.16.0.
 
 ```js
 import { attachEngage } from '@ziplogger/browser/engage'

@@ -142,6 +142,18 @@ export function modal(s, content, { label, width, overlay = true, onEscape }) {
   return d
 }
 
+const drawing = (d) => () => {
+  const ns = 'http://www.w3.org/2000/svg'
+  const svg = document.createElementNS(ns, 'svg')
+  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v)
+  const path = document.createElementNS(ns, 'path')
+  path.setAttribute('d', d)
+  svg.append(path)
+  return svg
+}
+export const chatIcon = drawing('M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12Z')
+export const sendIcon = drawing('M12 19V5M5 12l7-7 7 7')
+
 export function find(selector, scope = document) {
   if (!selector) return null
   try { return scope.querySelector(selector) } catch { return null }   // a selector the browser does not understand finds nothing
