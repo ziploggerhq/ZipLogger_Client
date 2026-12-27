@@ -3,9 +3,13 @@ package dev.ziplogger.chat
 import dev.ziplogger.chat.engine.Answer
 import dev.ziplogger.chat.engine.ChatView
 import dev.ziplogger.chat.engine.Engine
+import dev.ziplogger.chat.engine.Message
 import dev.ziplogger.chat.engine.Setup
+import dev.ziplogger.chat.engine.Shelf
 import dev.ziplogger.chat.engine.Shelves
 import dev.ziplogger.chat.engine.go
+import dev.ziplogger.chat.platform.Kept
+import dev.ziplogger.chat.platform.Seal
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,12 +17,13 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.ProviderException
 
 private class Phone {
     val state = Memory(); val answer = Memory(); val chat = Memory(); val secrets = Memory()
 }
 
-private class App(val phone: Phone = Phone(), key: String = "zk_1", foreground: Boolean = true, val handle: (Call) -> Answer? = { standard(it) }) {
+private class App(val phone: Phone = Phone(), key: String = "zk_1", foreground: Boolean = true, secrets: Shelf = phone.secrets, val handle: (Call) -> Answer? = { standard(it) }) {
     var now = 1_800_000_000_000L
     val timers = Timers()
     val wire = Wire(handle)
@@ -26,7 +31,7 @@ private class App(val phone: Phone = Phone(), key: String = "zk_1", foreground: 
     val warned = ArrayList<String>()
     val problems = ArrayList<Throwable>()
     private var n = 0
-    val e = Engine(Setup(key, "https://x.test", "1.2.3"), Shelves(phone.state, phone.answer, phone.chat, phone.secrets), { path, body, done -> go({ throw it }) { done(wire.post(path, body)) } }, timers,
+    val e = Engine(Setup(key, "https://x.test", "1.2.3"), Shelves(phone.state, phone.answer, phone.chat, secrets), { path, body, done -> go({ throw it }) { done(wire.post(path, body)) } }, timers,
         { "id-${phone.hashCode()}-${key}-${(++n)}-abcdefghijkl".filter { it.isLetterOrDigit() || it == '-' } }, { now }, { "en-GB" }, { "UTC" }, { warned.add(it) }, { problems.add(it) }, { told.add(it) }, { told.add(it) })
     init { e.start(foreground) }
     /** Lets what is due soon happen: starting, signing in, the first look. */
@@ -42,9 +47,10 @@ private fun standard(c: Call): Answer = when (c.path) { "bootstrap" -> bootstrap
 private class Panel(val app: App) : ChatView {
     override var seeing: String? = null
     override var visible = true
-    var draws = 0; var closed = false; val said = ArrayList<String>()
+    var draws = 0; var opens = 0; var closed = false; val said = ArrayList<String>()
     override fun changed() { draws++; seeing = app.e.current() }
-    override fun arrived(name: String?, text: String) { said.add(text) }
+    override fun opened() { opens++; changed() }
+    override fun arrived(answers: List<Message>) { said.addAll(answers.map { it.text }) }
     override fun close() { closed = true }
 }
 
@@ -156,6 +162,77 @@ class EngineTest {
         assertEquals(listOf("We are on it"), p.said)
     }
 
+    @Test fun `what is announced is the new answer, also when the list knew of it first, and only while that conversation is on the screen`() {
+        val messages = arrayListOf(message(1, "m1", "team", "old"))
+        val a = App { if (it.path == "thread") page("c1", messages.filter { m -> m.getLong("n") > (it.long("after") ?: 0) }) else if (it.path == "conversations") list(row("c1", if (messages.size > 1) 1 else 0)) else if (it.path == "bootstrap") bootstrap(verified = true) else standard(it) }
+        a.run(); val p = Panel(a); a.e.view = p; a.e.open(null, "c1"); a.run(2)
+        assertEquals(listOf<String>(), p.said)
+        messages.add(message(2, "m2", "team", "new")); a.now += 31_000; a.run(1)
+        assertEquals(listOf("new"), p.said)
+        p.visible = false
+        messages.add(message(3, "m3", "team", "nobody looks")); a.now += 31_000; a.run(1)
+        assertEquals(listOf("new"), p.said)
+    }
+
+    @Test fun `opened from outside, the panel hears of it as that, and one that is made later can tell`() {
+        val a = App(); assertFalse(a.e.open(null, "c1")); assertEquals(0, a.e.openVersion)
+        a.run(); assertTrue(a.e.open(null, "c1")); assertEquals(1, a.e.openVersion)
+        val p = Panel(a); a.e.view = p
+        a.e.open("Hello", null); assertEquals(listOf(1, 2), listOf(p.opens, a.e.openVersion))
+        a.e.begin(); assertEquals(listOf(1, 2), listOf(p.opens, a.e.openVersion))
+    }
+
+    // ---- secrets that cannot be read at the start ------------------------------------------------------------------------------
+
+    /** Dana wrote before, and now the phone starts with a key store that is not there yet. */
+    private class Late {
+        val a = App()
+        val token: String
+        val ring = KeyRing()
+        val disk = Timers()
+        val paper: Paper
+        val kept: Kept
+        init {
+            a.e.identify("dana", "ab12", JSONObject()); a.run(); a.e.send("hi", null); a.run()
+            token = a.of("messages")[0].text("token")!!
+            paper = Paper(Seal(ring).close(a.phone.secrets.text!!))
+            ring.problem = ProviderException()
+            kept = Kept(paper, Seal(ring) {}, { it.run() }, disk) {}
+            kept.load()
+        }
+        val b = App(a.phone, secrets = kept)
+        fun readable() { ring.problem = null; disk.run(); disk.run(); b.run() }
+        fun stored() = JSONObject(Seal(ring).open(paper.bytes!!)!!)
+    }
+
+    @Test fun `nothing is asked in the user's name before the secrets are there, and then everything with the old ones`() {
+        val l = Late()
+        l.b.e.setPushToken("t"); l.b.e.send("again", null); l.b.run()
+        assertEquals(listOf<String>(), l.b.paths())
+        l.readable()
+        assertEquals("ab12", l.b.of("bootstrap")[0].text("userHash"))
+        assertEquals(listOf("again" to l.token), l.b.of("messages").map { it.text("message") to it.text("token") })
+        assertEquals(listOf<String?>(l.token), l.b.of("subscriptions").map { it.text("chatToken") })
+        assertEquals(0, l.b.problems.size)
+    }
+
+    @Test fun `somebody else signs in before the secrets are there, and gets nothing of the one before`() {
+        val l = Late()
+        l.b.e.identify("gil", null, JSONObject()); l.readable()
+        assertEquals("gil" to null, l.b.of("bootstrap")[0].let { it.text("userId") to it.text("userHash") })
+        l.b.e.send("mine", null); l.disk.run(); l.b.run()       // stored first, then sent
+        assertNotEquals(l.token, l.b.of("messages")[0].text("token"))
+        // And Dana's are still there for her.
+        assertTrue(l.stored().getJSONArray("tokens").toString().contains(l.token)); assertFalse(l.stored().toString().contains("ab12"))
+    }
+
+    @Test fun `who it is was said again with a signature before the secrets are there, and the old secret stays`() {
+        val l = Late()
+        l.b.e.identify("dana", "cd34", JSONObject()); l.readable()
+        assertEquals("cd34", l.b.of("bootstrap")[0].text("userHash"))
+        assertEquals("cd34", l.stored().getString("userHash")); assertTrue(l.stored().getJSONArray("tokens").toString().contains(l.token))
+    }
+
     @Test fun `what the workspace chose for apps`() {
         for ((given, web) in listOf(null to false, "native" to false, "web" to true, "holographic" to false)) { val a = App { bootstrap(look = given) }; a.run(); assertEquals(web, a.e.wantsWeb) }
     }
@@ -172,6 +249,36 @@ class EngineTest {
         assertEquals(2, a.of("subscriptions").size)
         a.e.setPushToken("tok:1"); a.wire.settle()
         assertEquals(2, a.of("subscriptions").size)
+    }
+
+    @Test fun `without a usable last answer the device is registered with the stored secret all the same`() {
+        val a = App(); a.run(); a.e.setPushToken("t"); a.e.send("hi", null); a.run()
+        val token = a.of("messages")[0].text("token")
+        a.phone.answer.text = null
+        val b = App(a.phone); b.wire.settle()
+        assertEquals(listOf(token), b.of("subscriptions").map { it.text("chatToken") })
+        b.run(); assertEquals(1, b.of("subscriptions").size)
+    }
+
+    @Test fun `the chat appears after the start, and the device is registered with the secret it brings`() {
+        val a = App(); a.run(); a.e.setPushToken("t"); a.e.send("hi", null); a.run()
+        val token = a.of("messages")[0].text("token")
+        a.phone.answer.text = null
+        // The secret is still nobody's: only the chat hands it to who signed in.
+        val b = App(a.phone); b.e.identify("dana", null, JSONObject()); b.wire.settle()
+        assertNull(b.of("subscriptions").last().text("chatToken"))
+        b.run()
+        assertEquals("dana" to token, b.of("subscriptions").last().let { it.text("userId") to it.text("chatToken") })
+    }
+
+    @Test fun `signed out without a connection, the device is taken off when there is one again, without anybody opening the app`() {
+        var up = true
+        val a = App { if (up) standard(it) else Answer(0) }
+        a.e.identify("dana", null, JSONObject()); a.e.setPushToken("t"); a.run()
+        up = false; a.e.logout(); a.run(); a.e.foreground(false)
+        val from = a.wire.calls.size
+        up = true; a.run()
+        assertEquals(listOf("unsubscribe", "subscriptions"), a.paths().drop(from))
     }
 
     @Test fun `after signing out the device is taken off first, and then registered for nobody`() {

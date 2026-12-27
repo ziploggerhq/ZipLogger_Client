@@ -18,6 +18,8 @@ android {
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
+        // What an app has to compile against. Without this it is our own compileSdk; the newest thing in here is of API 33.
+        aarMetadata { minCompileSdk = 34 }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -29,7 +31,11 @@ android {
         // A newer version of something somewhere is news, and not a fault of this code.
         informational += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
     }
-    testOptions { targetSdk = 36 }
+    testOptions {
+        targetSdk = 36
+        // For NullsTest: Android's own classes do nothing there instead of throwing.
+        unitTests.isReturnDefaultValues = true
+    }
     publishing { singleVariant("release") { withSourcesJar() } }
 }
 
@@ -42,6 +48,8 @@ kotlin {
         languageVersion = KotlinVersion.KOTLIN_2_1
         apiVersion = KotlinVersion.KOTLIN_2_1
         allWarningsAsErrors = true
+        // Kotlin would throw into the app when Java gives a null, before anything here can catch it. See orNull().
+        freeCompilerArgs.add("-Xno-param-assertions")
     }
 }
 

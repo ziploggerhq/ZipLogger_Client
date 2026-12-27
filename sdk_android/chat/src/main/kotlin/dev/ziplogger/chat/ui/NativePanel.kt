@@ -16,6 +16,8 @@ import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
 import android.text.Layout
+import android.text.Selection
+import android.text.Spannable
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
@@ -24,6 +26,7 @@ import android.text.method.LinkMovementMethod
 import android.text.style.ClickableSpan
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -40,6 +43,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.PopupMenu
+import android.widget.ScrollView
 import android.widget.TextView
 import dev.ziplogger.chat.R
 import dev.ziplogger.chat.engine.Conversation
@@ -59,9 +63,9 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     private val s = Style(activity, look)
     private val look get() = s.look
     private val clock = Clock(activity, activity.resources.configuration.locales[0] ?: Locale.getDefault())
-    private var listing = state?.getBoolean(LISTING) ?: (engine.current() == null && engine.list().isNotEmpty())
+    private var listing = Place.listing(state) ?: (engine.current() == null && engine.list().isNotEmpty())
     /** Went from the list into a conversation: the back button goes there again. */
-    private var fromList = state?.getBoolean(FROM_LIST) ?: false
+    private var fromList = state?.getBoolean(Place.FROM_LIST) ?: false
     private var shown: String? = null            // the conversation that is drawn; "" for a new one
     private var draftVersion = engine.draftVersion
     private var filling = false
@@ -80,7 +84,7 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     }
     private val title = text(16f, look.onAccent).apply { id = R.id.ziplogger_title; typeface = Typeface.DEFAULT_BOLD; oneLine(); if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true }
     private val sub = text(13f, look.onAccent).apply { oneLine() }
-    private val header = LinearLayout(activity).apply {
+    private val bar = LinearLayout(activity).apply {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = s.dp(68)
         addView(back, LinearLayout.LayoutParams(s.dp(48), s.dp(48)))
@@ -88,6 +92,8 @@ internal class NativePanel(private val activity: Activity, private val engine: E
         addView(LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL; addView(title); addView(sub) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = s.dp(12) })
         addView(icon(R.id.ziplogger_close, Icon.close(look.onAccent, s.dp(22)), labels["close"]) { host.closePressed() }, LinearLayout.LayoutParams(s.dp(48), s.dp(48)).apply { marginStart = s.dp(4) })
     }
+    /** Without the bar it is only the colour under the status bar. */
+    private val header = FrameLayout(activity).apply { addView(bar, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
 
     // ---- the thread ----------------------------------------------------------------------------------------------------------
 
@@ -127,6 +133,12 @@ internal class NativePanel(private val activity: Activity, private val engine: E
         setSingleLine()
         if (Build.VERSION.SDK_INT >= 26) setAutofillHints(View.AUTOFILL_HINT_EMAIL_ADDRESS)
         setText(state?.getString(EMAIL))
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(t: CharSequence, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(t: CharSequence, a: Int, b: Int, c: Int) {}
+            // It is being corrected. With large text above a keyboard there is only room for one of the two.
+            override fun afterTextChanged(t: Editable) { this@NativePanel.error.show(false) }
+        })
     }
     private val mail = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -136,7 +148,6 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     }
     private val field = field(R.id.ziplogger_text).apply {
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
         hint = labels["writeMessage"]
         maxHeight = s.dp(140)
         filters = arrayOf(InputFilter.LengthFilter(Engine.MAX_TEXT))
@@ -153,17 +164,40 @@ internal class NativePanel(private val activity: Activity, private val engine: E
             if (code == KeyEvent.KEYCODE_ENTER && real && !e.isShiftPressed) { if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) send(); true } else false
         }
     }
-    private val foot = LinearLayout(activity).apply {
+    /** The email scrolls where there is not enough room for it. What is wrong with it does not: the cursor would take that off the screen. */
+    private val asking = ScrollView(activity).apply { isFocusable = false; addView(mail, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
+    private val writing = LinearLayout(activity).apply {
+        gravity = Gravity.BOTTOM
+        addView(field, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        addView(icon(R.id.ziplogger_send, Icon.send(look.onAccent, s.dp(22)), labels["send"]) { send() }.apply {
+            background = s.pressable(s.box(look.accent, s.dp(24).toFloat()), Style.alpha(look.onAccent, 0.3f), s.dp(24).toFloat())
+        }, LinearLayout.LayoutParams(s.dp(48), s.dp(48)).apply { marginStart = s.dp(8) })
+    }
+    private val foot = object : LinearLayout(activity) {
+        private var room = 0
+
+        /** How high it may be, with what it keeps free for the keyboard. */
+        fun fit(high: Int) { if (room != high) { room = high; forceLayout() } }
+
+        override fun onMeasure(w: Int, h: Int) {
+            // Above a keyboard in landscape there is hardly more than a line. The box gets that first, then the error, the email, and more lines.
+            val wide = ViewGroup.getChildMeasureSpec(w, paddingLeft + paddingRight, MATCH_PARENT)
+            val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            asking.measure(wide, any)
+            error.measure(wide, any)
+            writing.measure(wide, any)
+            val free = room - paddingTop - paddingBottom - (if (error.visibility == View.GONE) 0 else error.measuredHeight)
+            val one = maxOf(s.dp(48), field.lineHeight + field.compoundPaddingTop + field.compoundPaddingBottom)
+            val high = minOf(writing.measuredHeight, maxOf(one, free - minOf(asking.measuredHeight, s.dp(48))))
+            writing.layoutParams.height = high
+            asking.layoutParams.height = minOf(asking.measuredHeight, maxOf(0, free - high))
+            super.onMeasure(w, h)
+        }
+    }.apply {
         orientation = LinearLayout.VERTICAL
-        addView(mail)
-        addView(error)
-        addView(LinearLayout(activity).apply {
-            gravity = Gravity.BOTTOM
-            addView(field, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(icon(R.id.ziplogger_send, Icon.send(look.onAccent, s.dp(22)), labels["send"]) { send() }.apply {
-                background = s.pressable(s.box(look.accent, s.dp(24).toFloat()), Style.alpha(look.onAccent, 0.3f), s.dp(24).toFloat())
-            }, LinearLayout.LayoutParams(s.dp(48), s.dp(48)).apply { marginStart = s.dp(8) })
-        })
+        addView(asking, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(error, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(writing, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
 
     // ---- the list of conversations -------------------------------------------------------------------------------------------
@@ -182,7 +216,17 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     }
 
     private val line = View(activity).apply { setBackgroundColor(s.line) }
-    override val view: View = LinearLayout(activity).apply {
+    private var under = 0            // what the keyboard or the system's bar takes at the bottom
+    override val view: View = object : LinearLayout(activity) {
+        override fun onMeasure(w: Int, h: Int) {
+            // What comes after the thread gets from LinearLayout all the height it asks for, also when that ends below the screen.
+            val high = View.MeasureSpec.getSize(h)
+            bar.show(!foot.hasFocus() || high - header.paddingTop - under >= s.dp(240))
+            header.measure(ViewGroup.getChildMeasureSpec(w, 0, MATCH_PARENT), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            foot.fit(high - header.measuredHeight - line.layoutParams.height)
+            super.onMeasure(w, h)
+        }
+    }.apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(look.background)
         // Takes the focus Android gives when a screen appears: the keyboard comes when somebody wants to write.
@@ -226,10 +270,11 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     override fun insets(left: Int, top: Int, right: Int, bottom: Int) {
         // Under the status bar and beside a notch there is colour, and nothing to read.
         header.background = HeaderDrawable(look, top)
-        header.setPaddingRelative(0, 0, 0, 0)
+        header.setPadding(0, top, 0, 0)
         val rtl = activity.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val (startSide, endSide) = if (rtl) right to left else left to right
-        header.setPaddingRelative(startSide, top + s.dp(10), endSide + s.dp(4), s.dp(10))
+        bar.setPaddingRelative(startSide, s.dp(10), endSide + s.dp(4), s.dp(10))
+        under = bottom
         thread.setPadding(left + s.dp(16), s.dp(16), right + s.dp(16), s.dp(12))
         chooser.setPadding(left, 0, right, 0)
         foot.setPadding(left + s.dp(12), s.dp(10), right + s.dp(12), bottom + s.dp(12))
@@ -237,8 +282,8 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     }
 
     override fun save(to: Bundle) {
-        to.putBoolean(LISTING, listing)
-        to.putBoolean(FROM_LIST, fromList)
+        to.putBoolean(Place.LISTING, listing)
+        to.putBoolean(Place.FROM_LIST, fromList)
         to.putString(EMAIL, address.text.toString())
     }
 
@@ -273,6 +318,12 @@ internal class NativePanel(private val activity: Activity, private val engine: E
         }
         mail.show(engine.wantsEmail())
         drawThread(rowsOf(engine.messages(), engine.more(), chat.text("greeting"), team, labels, clock))
+    }
+
+    override fun opened() {
+        if (listing) { listing = false; fromList = true }
+        changed()
+        engine.looked()
     }
 
     private fun drawThread(next: List<Row>) {
@@ -340,8 +391,13 @@ internal class NativePanel(private val activity: Activity, private val engine: E
         val value = field.text.toString().trim()
         if (value.isEmpty()) { field.requestFocus(); return }
         val email = address.text.toString().trim()
-        val asked = mail.visibility == View.VISIBLE
-        if (asked && email.isNotEmpty() && !Email.ok(email)) { error.text = labels["invalid"]; error.show(true); address.requestFocus(); return }
+        val asked = engine.wantsEmail()
+        if (asked && email.isNotEmpty() && !Email.ok(email)) {
+            error.text = labels["invalid"]
+            error.show(true)
+            address.requestFocus()
+            return
+        }
         error.show(false)
         filling = true
         field.setText("")
@@ -435,7 +491,14 @@ internal class NativePanel(private val activity: Activity, private val engine: E
 
     private fun linked(v: TextView, value: String) {
         val parts = Links.inText(value)
-        if (parts.none { it.href != null }) { v.movementMethod = null; v.isClickable = false; v.isFocusable = false; v.text = value; return }
+        if (parts.none { it.href != null }) {
+            v.movementMethod = null
+            v.isClickable = false
+            v.isFocusable = false
+            v.isLongClickable = true         // taken away with the movement method of the text that was here before
+            v.text = value
+            return
+        }
         val t = SpannableString(value)
         var at = 0
         for (p in parts) {
@@ -462,7 +525,24 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     }
 
     /** As wide as its longest line. A TextView with more than one takes all it may have. */
+    @SuppressLint("ClickableViewAccessibility")          // it takes a click away, and has none of its own
     private class Bubble(context: Context) : TextView(context) {
+        private var held = false
+
+        override fun performLongClick(): Boolean = super.performLongClick().also { held = it }
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) held = false
+            if (!held || e.actionMasked != MotionEvent.ACTION_UP) return super.onTouchEvent(e)
+            // Held, to copy it. A link under the finger would open all the same when it is lifted.
+            val none = MotionEvent.obtain(e)
+            none.action = MotionEvent.ACTION_CANCEL
+            super.onTouchEvent(none)
+            none.recycle()
+            (text as? Spannable)?.let(Selection::removeSelection)
+            return true
+        }
+
         override fun onMeasure(w: Int, h: Int) {
             super.onMeasure(w, h)
             val l = layout ?: return
@@ -518,6 +598,8 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     private fun field(name: Int) = EditText(activity).apply {
         id = name
         sp(16f)
+        // In landscape the keyboard would otherwise put a field of its own over the whole chat.
+        imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
         setTextColor(look.text)
         setHintTextColor(Style.alpha(look.text, 0.6f))
         highlightColor = Style.alpha(look.accent, 0.35f)
@@ -558,8 +640,6 @@ internal class NativePanel(private val activity: Activity, private val engine: E
     }
 
     private companion object {
-        const val LISTING = "ziploggerListing"
-        const val FROM_LIST = "ziploggerFromList"
         const val EMAIL = "ziploggerEmail"
     }
 }

@@ -27,6 +27,7 @@ import dev.ziplogger.chat.engine.Labels
 import dev.ziplogger.chat.engine.Look
 import dev.ziplogger.chat.engine.asLiteral
 import dev.ziplogger.chat.engine.text
+import dev.ziplogger.chat.engine.with
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -37,20 +38,22 @@ import java.io.ByteArrayInputStream
  * secret and no user id; what it says is taken for no more than a wish of whoever sits before it.
  */
 @SuppressLint("ViewConstructor", "SetJavaScriptEnabled")
-internal class WebPanel(private val activity: Activity, private val engine: Engine, private val labels: Labels, private val look: Look, private val host: Host, private val broken: (String) -> Unit) : Panel {
+internal class WebPanel(private val activity: Activity, private val engine: Engine, private val labels: Labels, private val look: Look, private val host: Host, state: Bundle?, private val broken: (String) -> Unit) : Panel {
     private val main = Handler(Looper.getMainLooper())
     private val s = Style(activity, look)
     private val web = WebView(activity)           // throws where there is no web view
-    override val view = FrameLayout(activity).apply { addView(web) }
+    private var top = 0
+    override val view: FrameLayout = object : FrameLayout(activity) { override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); paint() } }.apply { addView(web) }
     private var ready = false
     private var gone = false
     private var told = ""
-    private var fromList = false
-    private var listed = false
+    private var fromList = state?.getBoolean(Place.FROM_LIST) ?: false
+    /** Whether the list is on the screen. Null until the page has said so, when there is no place from before. */
+    private var listed = Place.listing(state)
 
-    override var seeing: String? = engine.current()
+    override var seeing: String? = if (listed == true) null else engine.current()
         private set
-    override val canGoBack get() = fromList && !listed && engine.list().isNotEmpty()
+    override val canGoBack get() = fromList && listed != true && engine.list().isNotEmpty()
 
     init {
         check(version() >= OLDEST) { "The web view is too old" }
@@ -107,23 +110,41 @@ internal class WebPanel(private val activity: Activity, private val engine: Engi
         val theme = JSONObject((engine.theme ?: JSONObject()).toString()).put("theme", if (look.dark) "dark" else "light")
         val state = JSONObject().put("theme", theme).put("chat", chat).put("labels", labels.json()).put("dir", if (config.layoutDirection == View.LAYOUT_DIRECTION_RTL) "rtl" else "ltr")
             .put("language", config.locales[0]?.toLanguageTag() ?: "").put("current", engine.current() ?: JSONObject.NULL).put("list", list).put("messages", messages)
-            .put("more", engine.more()).put("wantsEmail", engine.wantsEmail()).put("draftVersion", engine.draftVersion)
+            .put("more", engine.more()).put("wantsEmail", engine.wantsEmail()).put("draftVersion", engine.draftVersion).put("openVersion", engine.openVersion)
         val text = state.toString()
         if (text == told) return
+        // Where the user was is only for the beginning. After that the page knows it better.
+        if (told.isEmpty()) state.with("listing", listed)
         told = text
         // The draft is only read when its version is another one. Every letter of it is no reason to draw.
         web.evaluateJavascript("ZipLoggerChatView.state(${state.put("draft", engine.draft()).asLiteral()})", null)
     }
 
+    override fun opened() {
+        if (listed == true) fromList = true
+        // A page that was told nothing yet begins with what was opened; any other sees it by openVersion.
+        if (told.isEmpty()) listed = false
+        changed()
+    }
+
     override fun goBack() { if (ready && !gone) web.evaluateJavascript("ZipLoggerChatView.back()", null) }
 
     override fun insets(left: Int, top: Int, right: Int, bottom: Int) {
-        // The page's own header is 68 high. What is around it goes on in its colours.
-        view.background = HeaderDrawable(look, top, top + s.dp(68))
+        this.top = top
         view.setPadding(left, top, right, bottom)
+        paint()
     }
 
-    override fun save(to: Bundle) {}
+    /** The page's own header is 68 high, and gone where the page is no higher than 240 (bridge.js). What is around it goes on in its colours. */
+    private fun paint() {
+        val high = view.height - view.paddingTop - view.paddingBottom
+        view.background = HeaderDrawable(look, top, if (view.height > 0 && high <= s.dp(240)) top else top + s.dp(68))
+    }
+
+    override fun save(to: Bundle) {
+        listed?.let { to.putBoolean(Place.LISTING, it) }
+        to.putBoolean(Place.FROM_LIST, fromList)
+    }
 
     override fun destroy() {
         gone = true

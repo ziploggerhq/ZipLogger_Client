@@ -26,6 +26,7 @@ import dev.ziplogger.chat.engine.ChatView
 import dev.ziplogger.chat.engine.Engine
 import dev.ziplogger.chat.engine.Links
 import dev.ziplogger.chat.engine.Look
+import dev.ziplogger.chat.engine.Message
 
 /** The screen of the chat: the window, the bars around it and the way out. What is in it is a [Panel]. */
 internal class ChatActivity : Activity(), ChatView, Host {
@@ -66,7 +67,7 @@ internal class ChatActivity : Activity(), ChatView, Host {
         val r = runtime ?: return
         val e = engine ?: return
         val made = if (!web) null else try {
-            WebPanel(this, e, r.labels, look, this) { why -> toNative(why) }
+            WebPanel(this, e, r.labels, look, this, state) { why -> toNative(why) }
         } catch (x: Exception) { nativeInstead("There is no web view: ${x.javaClass.simpleName}"); null } catch (x: LinkageError) { nativeInstead("There is no web view: ${x.javaClass.simpleName}"); null }
         val p = made ?: NativePanel(this, e, r.labels, look, Runtime.network, this, state)
         panel = p
@@ -81,8 +82,9 @@ internal class ChatActivity : Activity(), ChatView, Host {
     private fun toNative(why: String) {
         if (isFinishing || isDestroyed) return
         nativeInstead(why)
+        val place = Bundle().also { panel?.save(it) }
         panel?.destroy()
-        make(null)
+        make(place)
         engine?.looked()
     }
 
@@ -123,11 +125,14 @@ internal class ChatActivity : Activity(), ChatView, Host {
     // ---- what the engine says ------------------------------------------------------------------------------------------------
 
     override fun changed() { panel?.changed(); moved() }
+    override fun opened() { panel?.opened(); moved() }
 
     @Suppress("DEPRECATION")      // since Android 16; a live region would read whole messages again when lines are used for others
-    override fun arrived(name: String?, text: String) {
-        val team = name ?: engine?.chat?.optString("teamName")?.ifEmpty { null } ?: runtime?.labels?.get("team")
-        if (!web) frame.announceForAccessibility("$team: $text")       // the page has its own way
+    override fun arrived(answers: List<Message>) {
+        if (web) return       // the page has its own way
+        val team = engine?.chat?.optString("teamName")?.ifEmpty { null } ?: runtime?.labels?.get("team")
+        // In one: the next announcement would cut off the one before.
+        frame.announceForAccessibility(answers.joinToString("\n") { "${it.name?.ifEmpty { null } ?: team}: ${it.text}" })
     }
 
     override fun close() { finish() }

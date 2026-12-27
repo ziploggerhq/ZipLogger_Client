@@ -3,7 +3,6 @@ package dev.ziplogger.chat.engine
 import org.json.JSONObject
 import java.security.MessageDigest
 import kotlin.math.max
-import kotlin.math.min
 
 /** What the chat is made with. */
 internal class Setup(val apiKey: String, val endpoint: String, val appVersion: String?)
@@ -17,7 +16,10 @@ internal interface ChatView {
     val seeing: String?
     val visible: Boolean
     fun changed()
-    fun arrived(name: String?, text: String)
+    /** Something was opened from outside, by the app or a notification: a list that is on the screen is left. */
+    fun opened()
+    /** The team's messages that just came into the conversation on the screen, in their order. Never empty. */
+    fun arrived(answers: List<Message>)
     fun close()
 }
 
@@ -70,6 +72,10 @@ internal class Engine(
     var draftVersion = 0
         private set
 
+    /** Goes up each time something was opened from outside, for a panel that is made only after that. */
+    var openVersion: Int = 0
+        private set
+
     init {
         val state = shelves.state.read()
         anonymousId = state?.text("anonymousId") ?: newId()
@@ -77,25 +83,37 @@ internal class Engine(
         traits = state?.optJSONObject("traits") ?: JSONObject()
         userHash = shelves.secrets.read()?.text("userHash")
         workspace = shelves.answer.read()?.takeIf { it.text("key") == short(setup.apiKey) }?.let { o -> o.optJSONObject("data")?.let { Workspace(o.text("who") ?: "", o.optLong("at"), it) } }
-        push = Push({ path, body -> post(path, body) }, scheduler, language, { me() + "|" + (userHash ?: "") to talkSecret() }, ::saveState, failed)
+        push = Push({ path, body -> post(path, body) }, scheduler, language, ::owner, ::saveState, failed)
         push.load(state?.optJSONObject("push"))
         if (state?.text("anonymousId") == null) saveState()
     }
 
     fun start(foreground: Boolean) {
         awake = foreground
+        if (!shelves.secrets.settled) shelves.secrets.whenSettled(::secretsRead)
         syncChat()
         push.sync()
         askSoon(0)
     }
 
-    fun stop() { stopped = true; generation++; timer?.invoke(); talk?.stop(); talk = null; view?.close() }
+    fun stop() { stopped = true; generation++; timer?.invoke(); push.stop(); talk?.stop(); talk = null; view?.close() }
+
+    /** The encrypted document could not be read at the start, and now it was. Until then nobody was asked anything in the user's name. */
+    private fun secretsRead() {
+        if (stopped) return
+        // Also right when the app said who it is meanwhile: what was written since stands in it.
+        userHash = shelves.secrets.read()?.text("userHash")
+        push.sync()
+        askSoon(0)
+        talk?.soon(0)
+    }
 
     // ---- who is there --------------------------------------------------------------------------------------------------------
 
     private fun me() = userId?.let { "u:" + short(it) } ?: "a"
     private fun saveState() { shelves.state.write(JSONObject().put("anonymousId", anonymousId).with("userId", userId).put("traits", traits).put("push", push.json())) }
-    private fun saveHash() { shelves.secrets.write((shelves.secrets.read() ?: JSONObject()).also { it.remove("userHash") }.with("userHash", userHash)) }
+    // "None" is written down too, so that an older one that is read late does not come back.
+    private fun saveHash() { shelves.secrets.write((shelves.secrets.read() ?: JSONObject()).put("userHash", userHash ?: JSONObject.NULL)) }
 
     fun identify(id: String, hash: String?, more: JSONObject) {
         val same = id == userId
@@ -108,7 +126,8 @@ internal class Engine(
         if (other) push.left()
         userId = id
         traits = next
-        if (nextHash != userHash) { userHash = nextHash; saveHash() }
+        // The one of somebody else can still be in a document that was not read yet.
+        if (nextHash != userHash || (!same && !shelves.secrets.settled)) { userHash = nextHash; saveHash() }
         saveState()
         userChanged(same)
     }
@@ -153,7 +172,7 @@ internal class Engine(
 
     private fun ask() {
         // Notifications also start the process. Nobody looks at it then, and there is nothing to ask for.
-        if (stopped || !awake) return
+        if (stopped || !awake || !shelves.secrets.settled) return
         if (asking) { askAgain = true; return }
         asking = true
         go({ e -> asking = false; failed(e) }) {
@@ -172,7 +191,7 @@ internal class Engine(
         if (!r.ok || d == null) {
             failures++
             asked = false
-            askSoon(if (r.refused) 900_000 else max(r.retryAfterMs, min(300_000L, 5_000L shl min(failures - 1, 10))))
+            askSoon(if (r.refused) 900_000 else max(r.retryAfterMs, backoffMs(failures)))
             return
         }
         failures = 0
@@ -227,16 +246,24 @@ internal class Engine(
         if (talk != null) return false
         val t = Conversations(
             shelves.secrets, shelves.chat, { path, body -> post(path, body) }, { Who(userId?.let(::short), verified()) },
-            { view.let { Screen(it?.visible == true, it?.seeing, awake) } }, newId, scheduler, now, failed, ::changed, ::arrived, { push.sync() },
+            { view.let { Screen(it?.visible == true, it?.seeing, awake) } }, newId, scheduler, now, failed, ::changed, secretChanged = { push.sync() }, came = ::came,
         )
         talk = t
         if (t.waiting()) t.flush()
         t.soon(0)
+        push.sync()
         changed()
         return true
     }
 
-    private fun talkSecret() = talk?.secret(false)?.token
+    /** Whom the device is registered for, and the secret that ties it to their conversations. Null while the secrets cannot be read. */
+    private fun owner(): Pair<String, String?>? {
+        if (!shelves.secrets.settled) return null
+        val t = talk
+        // Without a chat right now the one that is stored: a registration without it would untie the device.
+        val secret = if (t != null) t.secret(false)?.token else shelves.secrets.tokens()[userId?.let(::short) ?: ""]
+        return me() + "|" + (userHash ?: "") to secret
+    }
 
     private fun changed() {
         view?.changed()
@@ -244,9 +271,9 @@ internal class Engine(
         if (unread != toldUnread) { toldUnread = unread; unreadChanged(toldUnread) }
     }
 
-    private fun arrived(c: Conversation) {
+    private fun came(conversation: String, answers: List<Message>) {
         val v = view ?: return
-        if (v.visible && v.seeing == c.id) talk?.messages()?.lastOrNull { !it.mine }?.let { v.arrived(it.name, it.text) }
+        if (v.visible && v.seeing == conversation) v.arrived(answers)
     }
 
     /** Before the panel is shown. False when there is no chat. */
@@ -254,7 +281,8 @@ internal class Engine(
         val t = talk ?: return false
         if (conversation != null) t.open(conversation) else if (t.current() == null && t.list().size == 1) t.open(t.list()[0].id)
         if (message != null) { t.draft = message.take(MAX_TEXT); t.keep(); draftVersion++ }
-        view?.changed()
+        openVersion++
+        view?.opened()
         return true
     }
 

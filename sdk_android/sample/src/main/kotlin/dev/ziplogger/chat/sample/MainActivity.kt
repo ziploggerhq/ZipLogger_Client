@@ -39,7 +39,8 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { fitsSystemWindows = true; addView(page) })
         listeners.add(ZipLoggerChat.onUnreadChange { show() })
         listeners.add(ZipLoggerChat.onAvailableChange { show() })
-        take(intent)
+        // An activity that Android makes again gets the intent of its first start again: that was answered already.
+        if (saved == null) take(intent)
         show()
     }
 
@@ -54,7 +55,8 @@ class MainActivity : Activity() {
         i.getStringExtra("user")?.let { ZipLoggerChat.identify(it, i.getStringExtra("hash"), i.getStringExtra("name")) }
         i.getStringExtra("push")?.let { ZipLoggerChat.setPushToken(it.takeIf { t -> t != "none" }) }
         if (i.hasExtra("open")) state.text = getString(android.R.string.ok).takeIf { ZipLoggerChat.open(this, i.getStringExtra("message")) } ?: "not opened"
-        for (k in listOf("look", "sign_out", "user", "push", "open")) i.removeExtra(k)
+        if (i.hasExtra("nulls")) { Nulls.give(this); state.text = "nothing was thrown" }
+        for (k in listOf("look", "sign_out", "user", "push", "open", "nulls")) i.removeExtra(k)
         ZipLoggerChat.handleNotification(i, this)
     }
 

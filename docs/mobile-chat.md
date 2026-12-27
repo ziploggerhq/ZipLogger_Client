@@ -5,7 +5,7 @@ app. The same conversations and the same inbox as the [chat on your website](../
 
 | | iOS | Android |
 |---|---|---|
-| Needs | iOS 15 | Android 7.0 (API 24) |
+| Needs | iOS 15 | Android 7.0 (API 24); the app compiles against API 34 or later |
 | Code | [`sdk_ios`](../sdk_ios/README.md) | [`sdk_android`](../sdk_android) |
 
 > **Not released yet.** Neither SDK is in a package registry, and no version tag of this repository contains them. Notifications were
@@ -89,7 +89,20 @@ Call `logout()` when somebody signs out: their conversations are not shown any m
 2. Your app asks for the permission. The SDK never does.
 3. Hand the device's token to the SDK each time there is one: `setPushToken(token)`. `nil` or `null` stops them.
 4. When a notification is opened, ask the SDK first: `handleNotification(...)` opens the conversation and answers true when it is
-   about the chat, and false for every other notification.
+   about the chat, and false for every other notification. On Android, ask in `onNewIntent`, and in `onCreate` only when the saved
+   state is null: an activity that Android makes again gets the old intent, and the chat would open once more.
+
+   ```kotlin
+   override fun onCreate(state: Bundle?) {
+       super.onCreate(state)
+       if (state == null) ZipLoggerChat.handleNotification(intent, this)
+   }
+
+   override fun onNewIntent(intent: Intent) {
+       super.onNewIntent(intent)
+       ZipLoggerChat.handleNotification(intent, this)
+   }
+   ```
 
 The phone is told about 8 to 10 seconds after your team answers, and not at all when the answer was read by then. Only phones that
 hold the secret of the conversation, or whose user was signed with a `userHash`, are told. A user id alone is not enough.
@@ -100,6 +113,7 @@ hold the secret of the conversation, or whose user was signed with a `userHash`,
 - A message that could not be sent stays, also when the app is closed, and is sent at the next start.
 - Before somebody writes or is signed in with a `userHash` there is one request, which asks how the chat is set up, and one more that
   registers the device when the app gives a push token. The SDK looks for answers only while the app is in front.
+  When the phone starts the app in the background, it can still register the push token and send messages that are waiting.
 - On iOS the Keychain entry stays when the app is deleted, until the app is installed and started again.
 - Nothing people write goes to the log.
 

@@ -19,7 +19,8 @@ Both use the same conversations, so changing the look loses nothing, not even a 
 dependencies { implementation("dev.ziplogger:ziplogger-chat-android:0.1.0") }
 ```
 
-It brings its own rules for R8 and needs only the `INTERNET` permission, which it declares itself.
+Your app has to compile against API 34 or later (`compileSdk`). The package brings its own rules for R8 and needs only the
+`INTERNET` permission, which it declares itself.
 
 ## Start
 
@@ -34,7 +35,8 @@ class App : Application() {
 
 Use a key made only for this app. Whoever has the app can read it.
 
-Call everything on the main thread. Nothing throws into your app; what goes wrong is in logcat under `ZipLoggerChat`.
+Call everything on the main thread. Nothing throws into your app, also not for a `null` from Java; what goes wrong is in logcat under
+`ZipLoggerChat`.
 
 ```kotlin
 ZipLoggerChat.open(this)                       // true when it opened
@@ -43,7 +45,7 @@ ZipLoggerChat.close()
 ```
 
 The SDK draws no button over your app. Your own button, with the number of unread answers (`isAvailable` is false while the chat is
-turned off in the workspace):
+turned off in the workspace, and `open` answers false then):
 
 ```kotlin
 val unread = ZipLoggerChat.onUnreadChange { n -> badge.text = if (n > 0) "$n" else "" }
@@ -109,7 +111,8 @@ class MainActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         FirebaseMessaging.getInstance().token.addOnSuccessListener { ZipLoggerChat.setPushToken(it) }
-        ZipLoggerChat.handleNotification(intent, this)
+        // Not when Android makes the activity again: it gets the old intent then, and the chat would open once more.
+        if (state == null) ZipLoggerChat.handleNotification(intent, this)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -129,8 +132,12 @@ class MainActivity : Activity() {
 
 None of it is in backups. A message that could not be sent stays, also when the app is closed, and is sent at the next start.
 
-Before somebody writes or is signed in with a hash there is one request, which asks how the chat is set up. The SDK looks for answers
-only while the app is in front. Nothing people write goes to the log.
+Before somebody writes or is signed in with a hash there is one request, which asks how the chat is set up, and one more that
+registers the device when the app gives a push token. The SDK looks for answers only while the app is in front. When Android starts the
+app in the background, it can still register the push token and send messages that are waiting. Nothing people write goes to the log.
+
+An app that Android starts before the phone is unlocked for the first time after a restart can call `start` as always. The files cannot be
+read before that: `identify`, `logout` and `setPushToken` are done after the unlocking, and `open` answers false until then.
 
 ## Java
 

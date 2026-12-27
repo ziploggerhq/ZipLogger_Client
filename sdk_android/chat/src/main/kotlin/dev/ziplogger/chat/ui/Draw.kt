@@ -52,19 +52,19 @@ internal fun TextView.sp(size: Float) = setTextSize(TypedValue.COMPLEX_UNIT_SP, 
  * The header's gradient as `linear-gradient(135deg, …)` draws it. `top` is where the header itself starts, under the status bar; `band`,
  * when there is one, is where it ends and the background begins.
  */
-internal class HeaderDrawable(private val look: Look, private val top: Int = 0, private val band: Int = 0) : Drawable() {
+internal class HeaderDrawable(private val look: Look, private val top: Int = 0, private val band: Int = -1) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rest = Paint().apply { color = look.background }
 
     override fun onBoundsChange(b: Rect) {
-        val end = if (band > 0) band else b.height()
+        val end = if (band >= 0) band else b.height()
         val half = (b.width() + end - top) / 2f
         paint.shader = LinearGradient(0f, top.toFloat(), half, top + half, look.accent, look.deeper, Shader.TileMode.CLAMP)
     }
 
     override fun draw(c: Canvas) {
         val b = bounds
-        val end = if (band > 0) minOf(band, b.height()) else b.height()
+        val end = if (band >= 0) minOf(band, b.height()) else b.height()
         c.drawRect(0f, 0f, b.width().toFloat(), end.toFloat(), paint)
         if (end < b.height()) c.drawRect(0f, end.toFloat(), b.width().toFloat(), b.height().toFloat(), rest)
     }

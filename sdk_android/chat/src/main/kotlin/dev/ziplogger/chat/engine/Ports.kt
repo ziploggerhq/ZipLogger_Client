@@ -7,6 +7,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.startCoroutine
 import kotlin.coroutines.suspendCoroutine
+import kotlin.math.min
 
 // What the engine needs from the outside. Everything here is called, and answers, on one thread: the app's main thread.
 // `suspend` is only the language's own; kotlinx.coroutines is not used, so an app gets no dependency from it.
@@ -31,6 +32,10 @@ internal interface Shelf {
     fun write(value: JSONObject)
     /** Tells `done` when what was written until now is stored, or could not be. */
     fun stored(done: () -> Unit)
+    /** False while there is something stored that could not be read yet. `read` has only what was written since, and the rest comes to it. */
+    val settled: Boolean
+    /** Tells `done` when that is over. */
+    fun whenSettled(done: () -> Unit)
 }
 
 internal suspend fun Transport.ask(path: String, body: JSONObject): Answer = suspendCoroutine { c -> post(path, body) { c.resume(it) } }
@@ -38,6 +43,11 @@ internal suspend fun Transport.ask(path: String, body: JSONObject): Answer = sus
 internal suspend fun Scheduler.pause(ms: Long) { suspendCoroutine<Unit> { c -> later(ms) { c.resume(Unit) } } }
 
 internal suspend fun Shelf.wait() { suspendCoroutine<Unit> { c -> stored { c.resume(Unit) } } }
+
+internal suspend fun Shelf.settle() { if (!settled) suspendCoroutine<Unit> { c -> whenSettled { c.resume(Unit) } } }
+
+/** How long to wait after so many failures, one after the other: 5 seconds, doubling, up to 5 minutes. */
+internal fun backoffMs(failures: Int): Long = min(300_000L, 5_000L shl min(failures - 1, 10))
 
 /** Starts something that waits for answers. What goes wrong in it is told to `failed` and never thrown into the app. */
 internal fun go(failed: (Throwable) -> Unit, block: suspend () -> Unit) {

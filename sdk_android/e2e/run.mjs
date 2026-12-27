@@ -73,8 +73,12 @@ const stop = () => shell(`am force-stop ${APP}`)
 const setting = { dark: (on) => shell(`cmd uimode night ${on ? 'yes' : 'no'}`), turned: (on) => shell(`settings put system accelerometer_rotation 0; settings put system user_rotation ${on ? 1 : 0}`), font: (n) => shell(`settings put system font_scale ${n}`), language: (l) => shell(`cmd locale set-app-locales ${APP} --user 0 --locales ${l || '""'}`) }
 const normal = () => { setting.dark(false); setting.turned(false); setting.font('1.0'); setting.language('') }
 const shot = async (name) => { await sleep(900); mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, `${name}.png`), raw('exec-out', 'screencap', '-p')) }
+const screen = () => { const [, width, height] = /cur=(\d+)x(\d+)/.exec(shell('dumpsys window displays')); return { width: Number(width), height: Number(height) } }
 /** Where the keyboard starts, or null when there is none. */
 const keyboard = () => { const m = /InsetsSource[^\n]*type=ime[^\n]*frame=\[\d+,(\d+)\]\[\d+,(\d+)\][^\n]*visible=true/.exec(shell('dumpsys window insets 2>/dev/null; dumpsys window')); return m && m[1] !== m[2] ? Number(m[1]) : null }
+const front = () => shell('dumpsys activity activities').match(/topResumedActivity.*/)?.[0] ?? ''
+/** The app's process is gone while it is in the background, as Android does it when it needs the memory. */
+const killed = async () => { shell('input keyevent HOME'); await sleep(1500); const before = shell(`pidof ${APP}`).trim(); shell(`am kill ${APP}`); await sleep(800); assert.equal(shell(`pidof ${APP} || true`).trim(), '', `still there: ${before}`) }
 const crashes = () => shell(`logcat -d -b crash`).includes(APP)
 
 /** From nothing: the app's data is gone, the server knows nobody. */
@@ -146,9 +150,7 @@ both('closed by the system in the middle of sending: sent at the next start, onc
 
 both('put away and brought back in a new process: the chat is still open', async (look) => {
   await clean(look); await open(); await say('Hello'); await write('half'); await sleep(600)
-  shell('input keyevent HOME'); await sleep(1500); const before = shell(`pidof ${APP}`).trim(); shell(`am kill ${APP}`); await sleep(800)
-  assert.equal(shell(`pidof ${APP} || true`).trim(), '', `still there: ${before}`)
-  icon()
+  await killed(); icon()
   await see('Hello'); await until('the draft', () => box()?.text.toLowerCase() === 'half')
 })
 
@@ -176,6 +178,41 @@ both('a notification opens its conversation', async (look) => {
   app('--es zl_id 1 --es zl_track x'); await sleep(1500); assert.ok(!box())
 })
 
+both('a notification while the list is on the screen opens its conversation', async (look) => {
+  await clean(look); await open(); await say('About A'); await tap('Conversations'); await tap('New conversation'); await say('About B'); await tap('Conversations'); await see('New conversation')
+  const [a] = await sent('About A'); const [b] = await sent('About B')
+  const pressed = (id) => shell(`am broadcast -a ${APP}.ARRIVED --es zl_chat ${id} --ez pressed true`)
+  const back = async () => { shell('input keyevent BACK'); await see('New conversation'); assert.ok(!box()) }
+  await test('answer', { conversation: a.conversation, text: 'Answer to A' })
+  pressed(a.conversation); await see('Answer to A'); await see('About A'); assert.ok(box())
+  await back(); pressed(a.conversation); await until('the one it was in before', box); await see('About A')
+  // One that began on another device, which the list has not heard of.
+  const { token } = (await test('state')).conversations[0]
+  await back(); await fetch(`http://127.0.0.1:${PORT}/engage/v1/chat/messages`, { method: 'POST', headers: { 'x-api-key': 'zk_sample' }, body: JSON.stringify({ token, conversation: 'from-elsewhere', start: true, id: 'from-elsewhere-1', message: 'About C' }) })
+  pressed('from-elsewhere'); await see('About C', 8_000)
+  // As Android's own notification does it, through the app's activity.
+  await back(); app(`--es zl_chat ${b.conversation}`); await see('About B'); assert.ok(box())
+})
+
+both('a notification that was answered is not opened again when Android makes the app anew', async (look) => {
+  await clean(look); await open(); await say('About A'); const [a] = await sent('About A')
+  stop(); app(`--es zl_chat ${a.conversation}`); await see('About A'); await tap('Close'); await see('Chat with us')
+  await killed()
+  shell('input keyevent APP_SWITCH'); await sleep(2000); const { width, height } = screen(); shell(`input tap ${width >> 1} ${height >> 1}`)
+  await see('Chat with us'); await sleep(3000); assert.ok(!box(), 'the chat opened again'); await see('Chat with us')
+})
+
+both('dark mode while it is open: it is still where it was', async (look, l) => {
+  await clean(look, { theme: { theme: 'auto' } }); await open(); await say('About A'); await tap('Conversations'); await tap('New conversation')
+  const dark = async (on) => { setting.dark(on); await sleep(2500) }
+  const back = async () => { if (keyboard()) shell('input keyevent BACK'); shell('input keyevent BACK'); await see('New conversation') }
+  await write('a new thought'); await dark(true)
+  await until('the draft', () => box()?.text.toLowerCase() === 'a new thought'); await see('Hi! How can we help?'); assert.ok(!nodes().some((n) => n.text === 'About A')); await shot(`${l}-new-dark`)
+  await back(); await dark(false); await see('New conversation'); assert.ok(!box())
+  const a = await see('About A'); shell(`input tap ${a.x} ${a.y}`); await until('the thread', box); await dark(true); await see('About A'); assert.ok(box())
+  await back(); await dark(false); await see('New conversation'); assert.ok(!box(), 'on the list, with a conversation behind it')
+})
+
 both('turned, in Hebrew, in the dark, with very large text', async (look, l) => {
   await clean(look, { theme: { theme: 'auto' } }); await open(); await say('Hello there')
   await test('answer', { text: 'שלום, איך אפשר לעזור?', name: 'נועה' }); await see('שלום')
@@ -197,6 +234,26 @@ both('the keyboard does not cover the box, nor the last message', async (look, l
   const b = await until('the box above it', () => { const n = box(); return n?.text === 'typing' && n.y1 <= top + 2 && n }); assert.ok(b)
   const last = await see('Message number 40'); assert.ok(last.y1 <= b.y0 + 4, `the last message ends at ${last.y1}, the box starts at ${b.y0}`)
   const s = nodes().find((n) => named(n, 'Send')); assert.ok(s.y1 <= top + 2); await shot(`${l}-keyboard`)
+})
+
+both('lying down with the keyboard, and the email asked: the box is above it, and both arrive', async (look, l) => {
+  await clean(look, { chat: { askEmail: true } }); await open(); setting.turned(true); await sleep(1500)
+  const above = async (what) => {
+    const top = await until('the keyboard', keyboard); await sleep(700)
+    for (const n of [box(), nodes().find((x) => named(x, 'Send'))]) assert.ok(n && n.y0 >= 0 && n.y1 <= top + 2 && n.y1 - n.y0 >= 120, `${what}: the keyboard starts at ${top}, and there is ${JSON.stringify(n)}`)
+  }
+  const mail = await until('the email', () => nodes().find((n) => n.id === 'ziplogger_email' || n.id === 'e'))
+  shell(`input tap ${mail.x} ${mail.y}`); await above('in the email'); shell('input text lying'); await shot(`${l}-lying-email`)
+  await write('From the sofa'); await above('in the box'); assert.equal(box().text, 'From the sofa'); await shot(`${l}-lying`)
+  await press(); await see('Please check this answer.'); await above('with the error'); await shot(`${l}-lying-error`)
+  const all = nodes(); const [wrong, address] = ['Please check this answer.', 'lying'].map((x) => all.find((n) => n.text === x))
+  assert.ok(wrong?.y1 - wrong?.y0 >= 30 && address?.y1 - address?.y0 >= 60, `what is wrong and the email can both be read: ${JSON.stringify([wrong, address])}`)
+  assert.deepEqual(await sent('From the sofa'), [])
+  shell('input text @example.com'); await press()
+  await until('it at the server', async () => (await sent('From the sofa')).length === 1)
+  assert.equal((await test('state')).conversations[0].email, 'lying@example.com')
+  if (keyboard()) shell('input keyevent BACK')
+  await see('Close'); await see('From the sofa')
 })
 
 both('hostile text is only text', async (look, l) => {
@@ -229,7 +286,16 @@ both('the email is asked once, and has to be one', async (look) => {
 both('a link opens outside', async (look) => {
   await clean(look); await open(); await say('Hello'); await test('answer', { text: 'https://acme.example/help' })
   const n = await see('https://acme.example/help'); shell(`input tap ${n.x} ${n.y}`)
-  await until('another app', () => !(shell('dumpsys activity activities').match(/topResumedActivity.*/)?.[0] ?? APP).includes(APP)); shell('input keyevent HOME')
+  await until('another app', () => !(front() || APP).includes(APP)); shell('input keyevent HOME')
+})
+
+both('a link that is held opens nothing', async (look) => {
+  await clean(look); await open(); await say('Hello'); await test('answer', { text: 'https://acme.example/help' })
+  const n = await see('https://acme.example/help'); shell(`input swipe ${n.x} ${n.y} ${n.x} ${n.y} 1200`); await sleep(2000)
+  assert.ok(front().includes(APP), front())
+  if (look === 'WEB') return        // a web view has nothing to say about a link that is held
+  await tap('Copy'); const b = await until('the box, when the menu is gone', box); shell(`input tap ${b.x} ${b.y}`); await sleep(700); shell('input keyevent PASTE')
+  await until('the address in the box', () => box()?.text === 'https://acme.example/help')
 })
 
 one('switching the look keeps the thread and the draft', async () => {
@@ -261,6 +327,20 @@ one('a device is registered with the secret, and taken off at signing out', asyn
   app('--ez sign_out true'); await until('nobody', async () => { const [d] = (await test('state')).devices; return d && d.userId === null && d.chatToken === null })
   const calls = (await test('state')).calls.map((c) => c.path); assert.ok(calls.lastIndexOf('push/unsubscribe') < calls.lastIndexOf('push/subscriptions'))
   app('--es push none'); await until('no device', async () => (await test('state')).devices.length === 0)
+})
+
+one('signed out without a connection: taken off when there is one again, and nobody touches the app', async () => {
+  await clean('NATIVE'); app(`--es user dana --es hash ${sign('dana')}`); app('--es push fcm:token_1'); await open(); await say('Hello'); await tap('Close')
+  await until('the device', async () => (await test('state')).devices[0]?.userId === 'dana')
+  await test('set', { mode: 'offline' }); app('--ez sign_out true'); await sleep(12_000)
+  assert.equal((await test('state')).devices[0].userId, 'dana'); assert.ok(front().includes(APP))
+  await test('set', { mode: 'ok' })
+  await until('nobody', async () => { const { devices: [d], calls } = await test('state'); return calls.some((c) => c.path === 'push/unsubscribe') && d?.userId === null && d.chatToken === null }, 45_000)
+})
+
+one('a null from Java is ignored', async () => {
+  await clean('NATIVE'); app('--ez nulls true'); await see('nothing was thrown'); await open(); await say('Still here')
+  assert.equal((await test('state')).conversations[0].userId, 'java')
 })
 
 one('nothing private is in the files or the log', async () => {

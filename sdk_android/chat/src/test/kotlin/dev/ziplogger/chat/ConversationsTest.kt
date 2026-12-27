@@ -152,6 +152,60 @@ class ConversationsTest {
         assertEquals(listOf(1L, 3L, 4L), x.c.messages().map { it.n })
     }
 
+    @Test fun `the answers that just came are told with their own words, in order, and not what was there before`() {
+        val messages = arrayListOf(message(1, "m1", "team", "old"))
+        val x = Chat(shelf = Memory("{\"at\":\"c1\"}")) { if (it.path == "conversations") list(row("c1", if (messages.size > 1) 2 else 0)) else page("c1", messages.filter { m -> m.getLong("n") > (it.long("after") ?: 0) }) }
+        x.c.secret(true)
+        x.look(); assertEquals(0, x.came.size)
+        messages.add(message(2, "m2", "team", "a")); messages.add(message(3, "m3", "visitor", "from another phone")); messages.add(message(4, "m4", "team", "b"))
+        // The list says so first, and has only the count.
+        x.now += 31_000; x.look()
+        assertEquals("c1", x.arrived)
+        assertEquals(listOf("c1" to listOf("a", "b")), x.came)
+        x.look(); assertEquals(1, x.came.size)
+    }
+
+    @Test fun `a message whose answer is late is shown once when the thread has it, and not sent again`() {
+        val there = arrayListOf<org.json.JSONObject>()
+        var id = ""
+        val x = Chat {
+            when (it.path) {
+                "messages" -> { id = it.text("conversation")!!; there.add(message(there.size + 1L, it.text("id")!!, "visitor", it.text("message")!!)); if (it.text("message") == "two") null else saved(it, there.size.toLong()) }
+                "conversations" -> list(row(id))
+                else -> page(id, there.filter { m -> m.getLong("n") > (it.long("after") ?: 0) })
+            }
+        }
+        x.send("one"); x.send("two")
+        assertEquals(listOf("one" to null, "two" to "sending"), x.shown())
+        x.look()
+        assertEquals(listOf("one" to null, "two" to null), x.shown())
+        assertFalse(x.shelf.text!!.contains("two"))
+        x.wire.free(offline)
+        assertEquals(listOf("one" to null, "two" to null), x.shown())
+        x.send("three")
+        assertEquals(listOf("one", "two", "three"), x.sent().map { it.text("message") })
+    }
+
+    @Test fun `a conversation the list does not know yet, from a notification, is read at once`() {
+        val rows = arrayListOf(row("c1"))
+        val x = Chat { if (it.path == "conversations") list(*rows.toTypedArray()) else page(it.text("conversation")!!, listOf(message(1, "m1", "team", "Hello from us"))) }
+        x.c.secret(true); x.look(); assertEquals(listOf("conversations"), x.wire.paths())
+        rows.add(row("c2")); x.now += 1000; x.c.open("c2"); x.pass()
+        assertEquals(listOf("conversations", "conversations", "thread"), x.wire.paths())
+        assertEquals(listOf("Hello from us" to null), x.shown())
+    }
+
+    @Test fun `while the secrets cannot be read no new one is made, and what is written waits for the old one`() {
+        val secrets = Memory().also { it.settled = false }
+        val x = Chat(secrets = secrets) { if (it.path == "messages") saved(it) else list() }
+        assertNull(x.c.secret(true))
+        x.send("one"); x.look()
+        assertEquals(0, x.calls.size); assertEquals(listOf("one" to "sending"), x.shown())
+        secrets.settle("{\"tokens\":[[\"\",\"theOldOne\"]]}"); x.settle()
+        assertEquals(listOf("one" to "theOldOne"), x.sent().map { it.text("message") to it.text("token") })
+        assertEquals(listOf("one" to null), x.shown())
+    }
+
     @Test fun `both sides write at once, an answer saved just before the user's message is still fetched`() {
         val messages = arrayListOf(message(1, "m1", "visitor", "x"))
         val x = Chat(shelf = Memory("""{"at":"c1"}""")) {

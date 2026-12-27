@@ -12,8 +12,8 @@ internal class Push(
     private val post: suspend (path: String, body: JSONObject) -> Answer,
     private val scheduler: Scheduler,
     private val language: () -> String,
-    /** Who the device is registered for: everything that, changed, needs another registration. */
-    private val owner: () -> Pair<String, String?>,
+    /** Who the device is registered for: everything that, changed, needs another registration. Null while that is not known. */
+    private val owner: () -> Pair<String, String?>?,
     private val save: () -> Unit,
     private val failed: (Throwable) -> Unit,
 ) {
@@ -23,6 +23,9 @@ internal class Push(
     private var refused = false
     private var busy = false
     private var again = false
+    private var failures = 0
+    private var timer: (() -> Unit)? = null
+    private var stopped = false
 
     fun load(o: JSONObject?) {
         token = o?.text("token")
@@ -47,39 +50,44 @@ internal class Push(
     }
 
     fun sync() {
+        if (stopped) return
         if (busy) { again = true; return }
+        timer?.invoke()
+        timer = null
         busy = true
         go({ e -> busy = false; failed(e) }) {
-            do { again = false; run() } while (again)
+            var r: Answer?
+            do { again = false; r = run() } while (r == null && again)
             busy = false
+            // Without this it would wait until the app is opened the next time, and answers to somebody who signed out arrive until then.
+            if (r != null && !stopped) timer = scheduler.later(max(r.retryAfterMs, backoffMs(++failures)), ::sync)
         }
     }
 
-    private suspend fun run() {
+    fun stop() { stopped = true; timer?.invoke(); timer = null }
+
+    /** Null when ZipLogger knows everything, or said no for good; else the answer that did not come. */
+    private suspend fun run(): Answer? {
         for (t in leaving) {
-            val r = tried("/engage/v1/push/unsubscribe") { JSONObject().put("endpoint", t) }
-            if (!r.ok && !r.refused) return       // the next start, or coming back to the app, goes on from here
+            val r = post("/engage/v1/push/unsubscribe", JSONObject().put("endpoint", t))
+            if (stopped) return null
+            if (!r.ok && !r.refused) return r
+            failures = 0
             leaving = leaving - t
             if (t == token) done = null
             save()
         }
-        val t = token ?: return
-        val (who, secret) = owner()
-        val wanted = listOf(t, who, secret)
-        if (refused || wanted == done) return
-        val r = tried("/engage/v1/push/subscriptions") { JSONObject().put("endpoint", t).with("chatToken", secret).put("language", language()) }
-        if (owner() != who to secret || token != t) { again = true; return }
-        if (r.ok || r.refused) done = wanted
+        val t = token ?: return null
+        val who = owner() ?: return null
+        val wanted = t to who
+        if (refused || wanted == done) return null
+        val r = post("/engage/v1/push/subscriptions", JSONObject().put("endpoint", t).with("chatToken", who.second).put("language", language()))
+        if (stopped) return null
+        if (!r.ok && !r.refused) return r
+        failures = 0
         // This workspace has no push. Not an error of the app, and not asked again before its next start.
         if (r.status == 403) refused = true
-    }
-
-    private suspend fun tried(path: String, body: () -> JSONObject): Answer {
-        for (wait in longArrayOf(2_000, 6_000)) {
-            val r = post(path, body())
-            if (r.ok || r.refused) return r
-            scheduler.pause(max(wait, r.retryAfterMs.coerceAtMost(60_000)))
-        }
-        return post(path, body())
+        if (owner() != who || token != t) again = true else done = wanted
+        return null
     }
 }

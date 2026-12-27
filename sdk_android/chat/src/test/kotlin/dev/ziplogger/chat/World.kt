@@ -7,8 +7,12 @@ import dev.ziplogger.chat.engine.Screen
 import dev.ziplogger.chat.engine.Shelf
 import dev.ziplogger.chat.engine.Times
 import dev.ziplogger.chat.engine.Who
+import dev.ziplogger.chat.platform.Keys
+import dev.ziplogger.chat.platform.Place
 import org.json.JSONArray
 import org.json.JSONObject
+import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
@@ -20,6 +24,31 @@ internal class Memory(var text: String? = null) : Shelf {
     /** When not null, storing takes until the test runs these. */
     var slow: ArrayList<() -> Unit>? = null
     override fun stored(done: () -> Unit) { slow?.add(done) ?: done() }
+    override var settled = true
+    private val listeners = ArrayList<() -> Unit>()
+    override fun whenSettled(done: () -> Unit) { listeners.add(done) }
+    /** It can be read now, and this is what was in it. */
+    fun settle(stored: String) { text = stored; settled = true; for (l in listeners) l() }
+}
+
+/** A file. `problem` is what reading and writing it ends with. */
+internal class Paper(var bytes: ByteArray? = null) : Place {
+    var problem: Exception? = null
+    override fun read(): ByteArray? { problem?.let { throw it }; return bytes }
+    override fun write(bytes: ByteArray) { problem?.let { throw it }; this.bytes = bytes }
+}
+
+/** A key store. `problem`: what it says to everything but deleting, which even a busy one can do; `hiccups`: said once each. */
+internal class KeyRing : Keys {
+    var key: SecretKey? = null
+    var problem: Exception? = null
+    val hiccups = ArrayDeque<Exception>()
+    var made = 0
+    var deleted = 0
+    private fun answer() { (problem ?: hiccups.removeFirstOrNull())?.let { throw it } }
+    override fun get(): SecretKey? { answer(); return key }
+    override fun make(): SecretKey { answer(); made++; return SecretKeySpec(ByteArray(16) { made.toByte() }, "AES").also { key = it } }
+    override fun delete() { deleted++; key = null }
 }
 
 /** Time only passes when the test says so. */
@@ -67,13 +96,14 @@ internal class Chat(var user: String? = null, val secrets: Memory = Memory(), va
     var awake = true
     var now = Times.parse("2026-12-26T10:00:00Z")!!
     var arrived: String? = null
+    val came = ArrayList<Pair<String, List<String>>>()
     val problems = ArrayList<Throwable>()
     private var n = 0
     val timers = Timers()
     val wire = Wire(handle)
     val c: Conversations = Conversations(
         secrets, shelf, wire::post, { Who(user, verified) }, { Screen(open, if (open) current() else null, awake) }, { "id-${(++n).toString().padStart(4, '0')}-abcdefghijkl" },
-        timers, { now }, { problems.add(it) }, arrived = { arrived = it.id },
+        timers, { now }, { problems.add(it) }, arrived = { arrived = it.id }, came = { id, answers -> came.add(id to answers.map { it.text }) },
     )
     private fun current(): String? = c.current()
     val calls get() = wire.calls

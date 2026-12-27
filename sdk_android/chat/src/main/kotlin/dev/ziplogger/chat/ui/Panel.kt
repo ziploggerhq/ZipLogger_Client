@@ -12,9 +12,19 @@ internal interface Panel {
     val canGoBack: Boolean
     fun goBack()
     fun changed()
+    /** Something was opened from outside: the list is left. */
+    fun opened()
     fun insets(left: Int, top: Int, right: Int, bottom: Int)
     fun save(to: Bundle)
     fun destroy()
+}
+
+/** Where the user was, for the panel that comes after this one: the same look made again, or the other look. */
+internal object Place {
+    const val LISTING = "ziploggerListing"
+    const val FROM_LIST = "ziploggerFromList"
+    /** Null when nothing is known of it. */
+    fun listing(state: Bundle?): Boolean? = state?.takeIf { it.containsKey(LISTING) }?.getBoolean(LISTING)
 }
 
 /** What a panel asks of the activity. */

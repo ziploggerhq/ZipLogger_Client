@@ -1,22 +1,28 @@
 package dev.ziplogger.chat
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.UserManager
 import android.util.Log
 import dev.ziplogger.chat.engine.Engine
 import dev.ziplogger.chat.engine.Labels
 import dev.ziplogger.chat.engine.Scheduler
 import dev.ziplogger.chat.engine.Setup
 import dev.ziplogger.chat.engine.Shelves
+import dev.ziplogger.chat.platform.FilePlace
 import dev.ziplogger.chat.platform.Foreground
 import dev.ziplogger.chat.platform.Http
 import dev.ziplogger.chat.platform.Kept
 import dev.ziplogger.chat.platform.Seal
+import dev.ziplogger.chat.platform.StoreKeys
 import dev.ziplogger.chat.ui.ChatActivity
 import java.io.File
 import java.net.URI
@@ -24,6 +30,7 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.util.concurrent.Future
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadFactory
 import java.util.concurrent.ThreadPoolExecutor
@@ -75,7 +82,9 @@ internal class Runtime(private val context: Context, val settings: Settings, pri
     }
     private val foreground = Foreground(context as? Application ?: context.applicationContext as Application, scheduler) { engine?.foreground(it) }
     private val shelves: List<Kept>
-    private val loaded: java.util.concurrent.Future<*>
+    /** Null while the phone is locked. */
+    private var loaded: Future<*>? = null
+    private var unlock: BroadcastReceiver? = null
     private var engine: Engine? = null
     private val waiting = ArrayList<(Engine) -> Unit>()
     private var stopped = false
@@ -83,31 +92,59 @@ internal class Runtime(private val context: Context, val settings: Settings, pri
 
     init {
         // One folder for each ZipLogger: a test server never gets the secrets of the real one. Not in backups.
-        val folder by lazy { File(context.noBackupFilesDir, "ziplogger-chat/${Engine.short(settings.endpoint)}").also { it.mkdirs() } }
-        val seal = Seal()
-        shelves = listOf("state", "answer", "chat", "secrets").map { name -> Kept({ File(folder, name) }, seal.takeIf { name == "secrets" }, disk, { handler.post(it) }, ZipLoggerChat::report) }
-        // Behind the writes of the runtime before this one.
-        loaded = disk.submit { for (s in shelves) try { s.load() } catch (e: Exception) { ZipLoggerChat.report(e) } }
+        val name = Engine.short(settings.endpoint)
+        val folder by lazy { File(context.noBackupFilesDir, "ziplogger-chat/$name").also { it.mkdirs() } }
+        // And its own key, so that a new one for this folder does not make the secrets of the others unreadable.
+        val seal = Seal(StoreKeys("dev.ziplogger.chat.$name"))
+        shelves = listOf("state", "answer", "chat", "secrets").map { file -> Kept(FilePlace { File(folder, file) }, seal.takeIf { file == "secrets" }, disk, scheduler, ZipLoggerChat::report) }
     }
 
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")      // only Android itself can send this one
     fun start() {
         foreground.start()
+        if (!unlocked()) {
+            val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { try { load() } catch (e: Exception) { ZipLoggerChat.report(e) } } }
+            // An app can have too many of them. Then engine() still finds out when it is asked for.
+            try { context.registerReceiver(r, IntentFilter(Intent.ACTION_USER_UNLOCKED)); unlock = r } catch (e: Exception) { ZipLoggerChat.report(e) }
+        }
+        // Asked again after that: it can have happened in between.
+        if (unlocked()) load()
+    }
+
+    /** Before the first unlock after a restart the files are not there, which looks as if nothing was ever stored. An app with an alarm or calls runs then too. */
+    private fun unlocked() = try { context.getSystemService(UserManager::class.java)?.isUserUnlocked != false } catch (e: Exception) { ZipLoggerChat.report(e); true }
+
+    private fun load() {
+        forgetUnlock()
+        if (stopped || loaded != null) return
+        // Behind the writes of the runtime before this one.
+        loaded = disk.submit { for (s in shelves) try { s.load() } catch (e: Exception) { ZipLoggerChat.report(e) } }
         disk.execute { handler.post { if (!stopped) try { engine() } catch (e: Exception) { ZipLoggerChat.report(e) } } }
     }
+
+    private fun forgetUnlock() { unlock?.let { unlock = null; context.unregisterReceiver(it) } }
 
     fun stop() {
         engine?.stop()
         stopped = true
         foreground.stop()
+        forgetUnlock()
         activity?.finish()
     }
 
-    fun whenReady(block: (Engine) -> Unit) { val e = engine; if (e != null) block(e) else waiting.add(block) }
+    /** Now, or when there is an engine. Never throws. */
+    fun whenReady(block: (Engine) -> Unit) {
+        val e = engine
+        if (e == null) waiting.add(block) else try { block(e) } catch (x: Exception) { ZipLoggerChat.report(x) }
+    }
 
-    /** The engine now. Asked for right after `start`, it waits for the few files, as SharedPreferences does. */
-    fun engine(): Engine {
+    /** The engine now; null while the phone was not unlocked since it started. Asked for right after `start`, it waits for the few files, as SharedPreferences does. */
+    fun engine(): Engine? {
         engine?.let { return it }
-        loaded.get()
+        // Android tells of the unlocking when it comes to it, and the user can be faster.
+        if (loaded == null && unlocked()) load()
+        val files = loaded ?: return null
+        files.get()
         val (state, answer, chat, secrets) = shelves
         val http = Http(settings.endpoint, settings.apiKey, network, scheduler) { e -> if (!toldUnreachable) { toldUnreachable = true; Log.w(ZipLoggerChat.TAG, "ZipLogger cannot be reached (${e.javaClass.simpleName})" + if (e.message?.contains("CLEARTEXT", true) == true) ": this app does not allow http to that address" else "") } }
         val e = Engine(

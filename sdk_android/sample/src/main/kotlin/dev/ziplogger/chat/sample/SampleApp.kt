@@ -17,9 +17,14 @@ class SampleApp : Application() {
         // For e2e/page.mjs, which looks into the page. This is the sample's own doing: the SDK never switches it on.
         WebView.setWebContentsDebuggingEnabled(true)
         startChat(this)
-        // A message that arrives while the app is in front, as FirebaseMessagingService.onMessageReceived gets it. For e2e/run.mjs.
+        // A message that arrives while the app is in front, as FirebaseMessagingService.onMessageReceived gets it, and one the user pressed
+        // in a banner of the app's own (`pressed`). For e2e/run.mjs.
         val arrived = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, i: Intent) { resultData = "showing=" + ZipLoggerChat.isShowing(mapOf("zl_chat" to (i.getStringExtra("zl_chat") ?: ""))) }
+            override fun onReceive(c: Context, i: Intent) {
+                val data = mapOf("zl_chat" to (i.getStringExtra("zl_chat") ?: ""))
+                if (i.hasExtra("pressed")) ZipLoggerChat.handleNotification(data, c)
+                resultData = "showing=" + ZipLoggerChat.isShowing(data)
+            }
         }
         val name = IntentFilter("dev.ziplogger.chat.sample.ARRIVED")
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(arrived, name, RECEIVER_EXPORTED)

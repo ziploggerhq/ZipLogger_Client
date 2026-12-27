@@ -13,7 +13,8 @@ import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * The two-way chat of ZipLogger Engage in an Android app. Call everything on the main thread; listeners are called there too.
- * Nothing here throws into the app: what goes wrong is in logcat under `ZipLoggerChat`, without anything a user wrote.
+ * Nothing here throws into the app, also not for a null from Java: what goes wrong is in logcat under `ZipLoggerChat`, without
+ * anything a user wrote.
  */
 public object ZipLoggerChat {
     internal const val TAG = "ZipLoggerChat"
@@ -46,7 +47,9 @@ public object ZipLoggerChat {
     @JvmStatic
     @JvmOverloads
     public fun start(context: Context, apiKey: String, options: ZipLoggerChatOptions = ZipLoggerChatOptions()): Unit = onMain {
-        val settings = Settings.of(context, apiKey, options)
+        if (orNull(context) == null) { Log.e(TAG, "Not started: the context is missing"); return@onMain }
+        val all = Settings.of(context, orNull(apiKey) ?: "", orNull(options) ?: ZipLoggerChatOptions())
+        val settings = all.copy(labels = all.labels.filter { orNull(it.key) != null && orNull(it.value) != null })
         val problem = settings.problem()
         if (problem != null) { Log.e(TAG, "Not started: $problem"); return@onMain }
         if (runtime?.settings == settings) return@onMain
@@ -61,10 +64,10 @@ public object ZipLoggerChat {
     @JvmStatic
     @JvmOverloads
     public fun identify(userId: String, userHash: String? = null, name: String? = null, email: String? = null, traits: Map<String, Any?> = emptyMap()): Unit = whenReady("identify") { engine ->
-        val id = userId.trim()
+        val id = orNull(userId)?.trim() ?: ""
         if (id.isEmpty() || id.length > 200) { Log.e(TAG, "identify: a user id has 1 to 200 characters"); return@whenReady }
         val more = JSONObject()
-        for ((k, v) in traits) if (v is String || v is Boolean || v is Number) more.put(k, if (v is Double && !v.isFinite() || v is Float && !v.isFinite()) continue else v)
+        for ((k, v) in orNull(traits) ?: emptyMap()) if (orNull(k) != null && (v is String || v is Boolean || v is Number)) more.put(k, if (v is Double && !v.isFinite() || v is Float && !v.isFinite()) continue else v)
         name?.let { more.put("name", it) }
         email?.let { more.put("email", it) }
         engine.identify(id, userHash?.trim()?.takeIf { it.isNotEmpty() }, more)
@@ -74,21 +77,27 @@ public object ZipLoggerChat {
     @JvmStatic
     public fun logout(): Unit = whenReady("logout") { it.logout() }
 
-    /** Opens the chat. `message` is put in the box, not sent. False, and nothing is shown, when there is no chat: see [isAvailable]. */
+    /**
+     * Opens the chat. `message` is put in the box, not sent. False, and nothing is shown, when there is no chat (see [isAvailable]) or
+     * the phone was not unlocked since it started.
+     */
     @JvmStatic
     @JvmOverloads
-    public fun open(from: Context, message: String? = null): Boolean = answer("open") { it.engine().open(message, null) && it.show(from) }
+    public fun open(from: Context, message: String? = null): Boolean = answer("open") { r ->
+        if (orNull(from) == null) { Log.w(TAG, "open: the context is missing"); return@answer false }
+        r.engine()?.open(message, null) == true && r.show(from)
+    }
 
     @JvmStatic
     public fun close(): Unit = onMain { runtime?.activity?.finish() }
 
     /** Called when [unread] changes, until what is returned is closed. */
     @JvmStatic
-    public fun onUnreadChange(listener: UnreadListener): Closeable { unreadListeners.add(listener); return Closeable { unreadListeners.remove(listener) } }
+    public fun onUnreadChange(listener: UnreadListener): Closeable = listen(unreadListeners, listener)
 
     /** Called when [isAvailable] changes, until what is returned is closed. */
     @JvmStatic
-    public fun onAvailableChange(listener: AvailableListener): Closeable { availableListeners.add(listener); return Closeable { availableListeners.remove(listener) } }
+    public fun onAvailableChange(listener: AvailableListener): Closeable = listen(availableListeners, listener)
 
     /** The app's token from Firebase Cloud Messaging, each time there is one; null to stop. This SDK never asks for the permission. */
     @JvmStatic
@@ -96,21 +105,32 @@ public object ZipLoggerChat {
 
     /**
      * For the intent of an activity that a notification opened. True when the notification is about the chat; that conversation is
-     * opened then. An intent is answered once: not again after a rotation, nor when the app is opened from the list of recent apps.
+     * opened then. False when the app was started anew from the list of recent apps.
+     *
+     * Call it in `onNewIntent`, and in `onCreate` only when the saved state is null: an activity that Android makes again gets the
+     * intent of its first start again, and the chat would open once more.
      */
     @JvmStatic
     public fun handleNotification(intent: Intent?, from: Context): Boolean {
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false
         val id = try { intent.getStringExtra(CONVERSATION) } catch (e: RuntimeException) { report(e); null } ?: return false      // extras of another app's classes
-        intent.removeExtra(CONVERSATION)
+        try { intent.removeExtra(CONVERSATION) } catch (e: RuntimeException) { report(e) }
         return handleNotification(mapOf(CONVERSATION to id), from)
     }
 
-    /** For the `data` of a message the user opened. True when it is about the chat; that conversation is opened then. */
+    /**
+     * For the `data` of a message the user opened. True when it is about the chat; that conversation is opened then, or as soon as the
+     * phone is unlocked for the first time since it started.
+     */
     @JvmStatic
     public fun handleNotification(data: Map<String, String>, from: Context): Boolean {
         val id = conversation(data) ?: return false
-        answer("handleNotification") { it.engine().open(null, id) && it.show(from) }
+        answer("handleNotification") { r ->
+            if (orNull(from) == null) { Log.w(TAG, "handleNotification: the context is missing"); return@answer false }
+            val e = r.engine()
+            if (e == null) r.whenReady { if (it.open(null, id)) r.show(from) }
+            e?.open(null, id) == true && r.show(from)
+        }
         return true
     }
 
@@ -123,7 +143,17 @@ public object ZipLoggerChat {
 
     // ---- inside --------------------------------------------------------------------------------------------------------------
 
-    private fun conversation(data: Map<String, String>) = data[CONVERSATION]?.takeIf { it.length in 1..128 && it.all { c -> c.isLetterOrDigit() || c == '-' } }
+    private fun conversation(data: Map<String, String>): String? {
+        if (orNull(data) == null) { Log.w(TAG, "The data of the notification is missing"); return null }
+        // A map from Java can have anything in it.
+        return try { data[CONVERSATION]?.takeIf { it.length in 1..128 && it.all { c -> c.isLetterOrDigit() || c == '-' } } } catch (e: RuntimeException) { report(e); null }
+    }
+
+    private fun <T : Any> listen(all: CopyOnWriteArraySet<T>, listener: T): Closeable {
+        if (orNull(listener) == null) { Log.w(TAG, "The listener is missing"); return Closeable {} }
+        all.add(listener)
+        return Closeable { all.remove(listener) }
+    }
 
     /** For the chat's activity when Android brought it back in a new process, before the app started the SDK. */
     internal fun restore(context: Context, settings: Settings): Runtime? {

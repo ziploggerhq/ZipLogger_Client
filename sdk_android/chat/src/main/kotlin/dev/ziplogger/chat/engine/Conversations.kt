@@ -4,7 +4,6 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import kotlin.math.max
-import kotlin.math.min
 
 internal data class Conversation(val id: String, val unread: Int, val preview: String?, val lastMessageAt: String?) {
     val time: Long = Times.parse(lastMessageAt) ?: 0
@@ -26,6 +25,17 @@ internal data class Message(val id: String, val n: Long, val mine: Boolean, val 
     companion object {
         fun of(o: JSONObject) = Message(o.needed("id"), o.getLong("n"), o.needed("from") == "visitor", o.needed("text"), o.text("at"), o.text("name"))
     }
+}
+
+/** The secrets by user key, "" for nobody. A list of pairs, because a JSON object does not promise to keep the order. */
+internal fun Shelf.tokens(): LinkedHashMap<String, String> {
+    val all = LinkedHashMap<String, String>()
+    val a = read()?.optJSONArray("tokens") ?: return all
+    for (i in 0 until a.length()) {
+        val pair = a.optJSONArray(i) ?: continue
+        if (pair.length() == 2) all[pair.optString(0)] = pair.optString(1)
+    }
+    return all
 }
 
 internal data class Secret(val token: String, val earlier: String?)
@@ -55,6 +65,8 @@ internal class Conversations(
     private val changed: () -> Unit = {},
     private val arrived: (Conversation) -> Unit = {},
     private val secretChanged: () -> Unit = {},
+    /** The team's messages that just came into a conversation that was read before. `arrived` can be earlier: the list knows of an answer before its words are here. */
+    private val came: (conversation: String, answers: List<Message>) -> Unit = { _, _ -> },
 ) {
     private class Unsent(val id: String, var conversation: String, val text: String, val email: String?, val at: String, var moved: Boolean = false) {
         var state = Sending.WAITING
@@ -82,7 +94,8 @@ internal class Conversations(
     private var looking = false
     private var lookAgain = false
     private var stopped = false
-    private var tokens = readTokens()
+    // Not before they can be read: see secret().
+    private val tokens by lazy(LazyThreadSafetyMode.NONE) { secrets.tokens() }
     private var secretStored = true
 
     /** What is written and not sent. Saved with `keep()`. */
@@ -119,17 +132,6 @@ internal class Conversations(
 
     // ---- the secret ------------------------------------------------------------------------------------------------------
 
-    // User key -> token, "" for nobody. A list of pairs, because a JSON object does not promise to keep the order.
-    private fun readTokens(): LinkedHashMap<String, String> {
-        val all = LinkedHashMap<String, String>()
-        val a = secrets.read()?.optJSONArray("tokens") ?: return all
-        for (i in 0 until a.length()) {
-            val pair = a.optJSONArray(i) ?: continue
-            if (pair.length() == 2) all[pair.optString(0)] = pair.optString(1)
-        }
-        return all
-    }
-
     private fun saveTokens() {
         while (tokens.keys.count { it != "" } > KEPT_USERS) tokens.remove(tokens.keys.first { it != "" })
         val a = JSONArray()
@@ -141,6 +143,8 @@ internal class Conversations(
 
     /** The secret of whoever is there, made when it is needed. What was written before signing in comes along (`earlier`). */
     fun secret(make: Boolean): Secret? {
+        // There may be one that cannot be read right now. A new one in its place would be a stranger to all they wrote.
+        if (!secrets.settled) return null
         val key = who().key ?: ""
         val nobodys = tokens[""]
         if (tokens[key] == null && key != "" && nobodys != null) {
@@ -160,10 +164,12 @@ internal class Conversations(
     private fun known() = secret(false) != null || who().verified
 
     private suspend fun <T : Any> ask(path: String, body: JSONObject, read: (JSONObject) -> T): Reply<T> {
+        val of = generation
+        secrets.settle()
+        if (of != generation) return Reply(0, null, 0)
         val secret = secret(true)!!
         // Before ZipLogger hears of it: an app that is closed in this moment would be a stranger to its own conversation.
         if (!secretStored) {
-            val of = generation
             secrets.wait()
             if (of != generation) return Reply(0, null, 0)
             secretStored = true
@@ -185,7 +191,13 @@ internal class Conversations(
     fun messages(): List<Message> = (threads[at]?.messages ?: emptyList()) + unsent.filter { it.conversation == at }.map { Message(it.id, Long.MAX_VALUE, true, it.text, it.at, state = it.state) }
     fun waiting(): Boolean = unsent.any { it.state == Sending.WAITING }
 
-    fun open(id: String) { at = id; keep(); soon(0) }
+    fun open(id: String) {
+        at = id
+        // One the list does not know, from a notification: its messages are only asked for after the list has it.
+        if (rows.none { it.id == id }) listedAt = 0
+        keep()
+        soon(0)
+    }
 
     /** A new one. ZipLogger hears of it with the first message. */
     fun begin() { at = null; keep(); changed() }
@@ -243,6 +255,8 @@ internal class Conversations(
                 soon(500)
                 continue
             }
+            // Its answer was lost, and a look at the thread found it there.
+            if (m !in unsent) continue
             // Deleted by the team, or full: what the user wrote starts a new one.
             if ((r.status == 404 || r.status == 409) && !m.moved) {
                 val old = m.conversation
@@ -285,6 +299,9 @@ internal class Conversations(
         val t = threads.getOrPut(id) { Thread() }
         val have = t.messages.mapTo(HashSet()) { it.id }
         val fresh = messages.filter { it.id !in have }
+        // Its own answer is late or lost, but there it is: not shown twice, and not sent again after a restart.
+        val there = messages.mapTo(HashSet()) { it.id }
+        if (unsent.any { it.id in there }) { unsent = unsent.filter { it.id !in there }; keep() }
         if (fresh.isNotEmpty()) t.messages = (t.messages + fresh).sortedBy { it.n }
         return fresh
     }
@@ -298,7 +315,7 @@ internal class Conversations(
     private fun pause(): Long? {
         val s = screen()
         if (!s.awake || !known()) return null
-        if (failures > 0) return min(300_000L, 5_000L shl min(failures - 1, 10))
+        if (failures > 0) return backoffMs(failures)
         if (s.open) return if (at != null) 4_000 else 10_000
         val last = rows.firstOrNull()?.let { now() - it.time } ?: return null
         return if (last < DAY / 24) 30_000 else if (last < 14 * DAY) 120_000 else null
@@ -377,8 +394,10 @@ internal class Conversations(
         if (before != null || whole) t.more = page.more
         rows = rows.map { if (it.id == id) page.conversation else it }
         // What the list called unread was told of already; what was there before the app was opened is not news.
-        if (newest != null && before == null && unread == 0 && fresh.any { !it.mine && it.n > newest }) arrived(page.conversation)
+        val answers = if (newest != null && before == null) fresh.filter { !it.mine && it.n > newest }.sortedBy { it.n } else emptyList()
+        if (unread == 0 && answers.isNotEmpty()) arrived(page.conversation)
         if (fresh.isNotEmpty() || unread > 0) changed()
+        if (answers.isNotEmpty()) came(id, answers)
         // More than one page arrived since.
         return if (after != null && page.more) lookAtThread(id, of) else r
     }

@@ -1,4 +1,5 @@
-# The page of the web look calls this by its name.
+# The page of the web look calls this by its name, and a web view shows a page only what has the annotation when the app runs.
+-keepattributes RuntimeVisibleAnnotations
 -keepclassmembers class dev.ziplogger.chat.ui.WebPanel$Bridge {
     @android.webkit.JavascriptInterface <methods>;
 }
