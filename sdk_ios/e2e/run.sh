@@ -17,35 +17,30 @@ ZL_SIMULATOR="$UDID" node server.mjs > "$OUT/server.log" 2>&1 & SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 # The tests type on the keyboard of the screen.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-xcrun simctl boot "$UDID" 2>/dev/null || true
+fresh=0
+xcrun simctl boot "$UDID" 2>/dev/null && fresh=1
 xcrun simctl bootstatus "$UDID" >/dev/null
-load() { echo "NOTE load $1: $(sysctl -n vm.loadavg)"; }
-load "after the start"
-if [ "${WARM:-}" = 1 ]; then
-  t0=$(date +%s)
-  xcrun simctl openurl "$UDID" "http://localhost:15961/was-followed" || true
-  # The first minutes of a new simulator are its own: it indexes and moves its data.
-  for i in $(seq 48); do
-    awk '{exit !($2 < 4)}' <<< "$(sysctl -n vm.loadavg)" && [ "$i" -gt 6 ] && break
-    [ $((i % 6)) = 1 ] && { load "$((i * 5)) s"; ps -Ao pcpu,comm -r | head -6 | tail -5 | sed 's#^#NOTE    #; s#/.*/##' || true; }
-    sleep 5
-  done
+# In its first minutes a simulator starts every widget and service of iOS at once. On a Mac with few cores it then hangs for up to half a
+# minute at a time and loses taps. Safari is opened here for its slow first time: a test goes there and back.
+if [ $fresh = 1 ]; then
+  began=$SECONDS
+  xcrun simctl openurl "$UDID" http://localhost:15961/was-followed || true
+  sleep 20
+  until [ $((SECONDS - began)) -ge 300 ] || awk -v most="$(($(sysctl -n hw.ncpu) * 2))" '{exit !($2 < most)}' <<< "$(sysctl -n vm.loadavg)"; do sleep 5; done
   xcrun simctl terminate "$UDID" com.apple.mobilesafari || true
-  load "warm after $(( $(date +%s) - t0 )) s"
+  echo "The simulator had $((SECONDS - began)) s to come to rest, the load is $(sysctl -n vm.loadavg)"
 fi
 only=()
 case "${LOOK:-}" in
-  native) for t in testAConversationAndTheBadge testAKilledAppSendsWhatWasNotSent testALinkOpensOutsideAndTheChatStays testBigText testDark; do only+=(-only-testing:UITests/NativeUITests/$t); done ;;
+  native) only=(-only-testing:UITests/NativeUITests) ;;
   web) only=(-only-testing:UITests/WebUITests) ;;
 esac
 [ -z "${ONLY:-}" ] || only=("-only-testing:UITests/$ONLY")
 [ -z "${TIMES:-}" ] || only+=(-test-iterations "$TIMES")
 status=0
 from=$(date '+%Y-%m-%d %H:%M:%S')
-xcodebuild test -project ../Example/ZipLoggerChatExample.xcodeproj -scheme Example -destination "id=$UDID" -derivedDataPath "$BUILD" \
+xcodebuild test -project ../Example/ZipLoggerChatExample.xcodeproj -scheme Example -destination "id=$UDID" -derivedDataPath "$OUT/build" \
   -resultBundlePath "$OUT/result.xcresult" ${only[@]+"${only[@]}"} > "$OUT/xcodebuild.log" 2>&1 || status=$?
-load "at the end"
-awk '/Test Case.*started/{p=0} /^ +t = /{x=$3;sub("s","",x);x+=0;if(x-p>3){c+=x-p;n++} if(x-p>m)m=x-p;p=x} END{printf "NOTE steps over 3 s: %d, together %.0f s, the longest %.0f s\n",n,c,m}' "$OUT/xcodebuild.log"
 grep -E "error:|Test Case .*(passed|failed)|\*\* |^NOTE " "$OUT/xcodebuild.log" || true
 # What the chat itself warned about.
 xcrun simctl spawn "$UDID" log show --start "$from" --style compact --predicate 'subsystem == "dev.ziplogger.chat"' > "$OUT/app.log" 2>&1 || true

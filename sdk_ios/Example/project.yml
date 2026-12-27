@@ -40,4 +40,5 @@ schemes:
   Example:
     build: { targets: { Example: all, UITests: [test] } }
     run: { config: Debug }
-    test: { config: Debug, targets: [UITests] }
+    # No video of each test: recording it makes a slow simulator slower.
+    test: { config: Debug, targets: [UITests], preferredScreenCaptureFormat: screenshots }
