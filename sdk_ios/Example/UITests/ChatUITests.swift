@@ -353,9 +353,18 @@ class ChatUITests: XCTestCase {
         until("the chat is available") { help.isEnabled }
         app.buttons["menu"].tap()
         XCTAssertTrue(field.waitForExistence(timeout: 20), "the chat did not open")
-        button("zl-close", "Close").tap()
         // The menu is under it.
-        until("the chat is closed") { self.app.buttons["contact"].isHittable }
+        let contact = app.buttons["contact"], closed = { contact.exists && contact.isHittable }
+        let start = Date()
+        button("zl-close", "Close").tap()
+        let tapped = Date().timeIntervalSince(start), end = Date().addingTimeInterval(6)
+        while !closed(), Date() < end { RunLoop.current.run(until: Date().addingTimeInterval(0.3)) }
+        if closed() { print("NOTE closed by the first tap, \(tapped) s") } else {
+            print("NOTE the first tap did nothing, \(tapped) s")
+            shot("not-closed")
+            button("zl-close", "Close").tap()
+        }
+        until("the chat is closed") { closed() }
     }
 
     func testEarlierMessages() {

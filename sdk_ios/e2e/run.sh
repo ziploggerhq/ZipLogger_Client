@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the sample app and runs its UI tests in a simulator against server.mjs. macOS with Xcode 16 or later, Node and XcodeGen.
 # LOOK=native or LOOK=web runs the tests of one look only.
+# ONLY=WebUITests/testDark runs one test, and TIMES=20 as often as that.
 # Leaves in $OUT: result.xcresult, shots/ (the screenshots), the logs.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -23,9 +24,11 @@ case "${LOOK:-}" in
   native) only=(-only-testing:UITests/NativeUITests) ;;
   web) only=(-only-testing:UITests/WebUITests) ;;
 esac
+[ -z "${ONLY:-}" ] || only=("-only-testing:UITests/$ONLY")
+[ -z "${TIMES:-}" ] || only+=(-test-iterations "$TIMES")
 status=0
 xcodebuild test -project ../Example/ZipLoggerChatExample.xcodeproj -scheme Example -destination "id=$UDID" -derivedDataPath "$OUT/build" \
   -resultBundlePath "$OUT/result.xcresult" ${only[@]+"${only[@]}"} > "$OUT/xcodebuild.log" 2>&1 || status=$?
-grep -E "error:|Test Case .*(passed|failed)|\*\* " "$OUT/xcodebuild.log" || true
+grep -E "error:|Test Case .*(passed|failed)|\*\* |^NOTE " "$OUT/xcodebuild.log" || true
 xcrun xcresulttool export attachments --path "$OUT/result.xcresult" --output-path "$OUT/shots" || echo "The screenshots are only in result.xcresult."
 exit $status
