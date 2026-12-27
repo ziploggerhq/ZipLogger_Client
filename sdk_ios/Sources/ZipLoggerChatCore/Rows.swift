@@ -46,7 +46,7 @@ package enum ThreadRows {
             let who = m.mine ? labels["you"] : m.name ?? chat.teamName ?? labels["team"]
             let pause = m.date.flatMap { now in before?.date.map { now.timeIntervalSince($0) } } ?? 0
             if before == nil || before?.mine != m.mine || before?.name != m.name || pause > 600 {
-                add("b\(m.id)", .by([who, words.time(m.date)].filter { !$0.isEmpty }.joined(separator: " · "), mine: m.mine))
+                add("b\(m.id)", .by([who, words.time(m.date)].filter { !$0.isEmpty }.map { "\u{2068}\($0)\u{2069}" }.joined(separator: " · "), mine: m.mine))
             }
             add("m\(m.id)\(m.state?.rawValue ?? "")", .message(m.text, mine: m.mine, waiting: m.state != nil))
             if m.state == .failed { add("f\(m.id)", .failed(id: m.id)) }

@@ -190,6 +190,24 @@ test('lying down with the keyboard: the box is above it, and the email is not lo
   }
 })
 
+test('lying down with very large text: a line in the box is not cut off while the email is written', { skip }, async () => {
+  const init = () => { const real = CSS.supports.bind(CSS); CSS.supports = (...a) => a[1] === '-apple-system-body' || real(...a) }
+  const html = build()
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)[1]
+  const sha = (x) => createHash('sha256').update(x).digest('base64')
+  const large = script.replace(/font = '-apple-system-body'/, "font = '34px sans-serif'")
+  for (const [line, o] of [[48, { init, html: html.replace(script, () => large).replace(sha(script), () => sha(large)) }], [24, {}]]) {
+    const t = await open({ wantsEmail: true, draft: 'From the sofa' }, { view: { width: 866, height: 127 }, ...o })
+    await t.page.getByLabel(/Your email/).focus()
+    const box = await t.page.evaluate(() => { const f = document.querySelector('ziplogger-engage').shadowRoot.querySelector('textarea'); const c = getComputedStyle(f); return { line: parseFloat(c.lineHeight), room: f.clientHeight - parseFloat(c.paddingTop), above: parseFloat(c.paddingTop) } })
+    assert.equal(box.line, line)
+    assert.ok(box.room >= line - 2, `a line of ${line} has ${box.room}`)
+    if (line === 24) assert.equal(box.above, 11, 'with the usual letters nothing moves')
+    await t.shot(`10-large-${line}`)
+    await t.close()
+  }
+})
+
 test('what people write is text, whatever it is, and links go to the app', { skip }, async () => {
   const bad = ['</script><script>told.push("run")</script>', '<img src=x onerror="told.push(1)">', 'a\u2028b\u2029c \u0000 "quoted" \\" \' ${told.push(2)} `', '<!-- <script>', 'javascript:told.push(3)', '\ud83d alone', '👩‍👩‍👧 مرحبا']
   const t = await open({ current: 'a', list: [one('a', { preview: bad[0] })], messages: [...bad.map((x, i) => team(i + 1, x, { name: bad[1] })), team(8, 'See https://example.com/a?b=1&c=%22x. or javascript:alert(1) or https://user:pw@example.com/')],
@@ -228,6 +246,19 @@ test('Hebrew, dark, a phone lying down, and the notch', { skip }, async () => {
   for (const s of ['.x', '.back', '.send', '.fail button', '.old', 'textarea']) { const r = await at(s); assert.ok(r.width >= 48 && r.height >= 48, `${s} is ${r.width}x${r.height}`) }
   const box = await at('.box')
   assert.deepEqual([box.left, box.top, box.width, box.height], [0, 0, 390, 844])
+  // The tip of the arrow is at half of its height: compared with its upper end, it is where "back" is. Counted in a page that may read pictures.
+  const other = await t.context.newPage()
+  const tip = await other.evaluate(async (png) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))]))
+    const c = new OffscreenCanvas(image.width, image.height).getContext('2d')
+    c.drawImage(image, 0, 0)
+    const { data } = c.getImageData(0, 0, image.width, image.height)
+    const ink = Array.from({ length: image.height }, (_, y) => { const x = Array.from({ length: image.width }, (_, i) => i).filter((i) => data[4 * (y * image.width + i) + 1] > 200); return x.length ? x.reduce((a, b) => a + b) / x.length : null }).filter((x) => x !== null)
+    return ink[ink.length >> 1] - ink[0]
+  }, (await page.getByRole('button', { name: 'Conversations' }).screenshot()).toString('base64'))
+  assert.ok(tip > 2, `back leads to the right in Hebrew: ${tip}`)
+  await other.close()
+  t.seen.pages--
   await page.getByRole('button', { name: 'ניסיון נוסף' }).click()
   assert.deepEqual(await t.sent('again'), [{ type: 'again', id: 'v4' }])
   const older = page.getByRole('button', { name: 'הודעות קודמות' })
@@ -306,6 +337,25 @@ test('other words, colours or draft while it is open; what is being written stay
   await page.getByRole('button', { name: 'Conversations' }).click()
   await t.say({ theme: {} })
   assert.deepEqual((await t.sent('seeing')).at(-1), { type: 'seeing', id: false }, 'the list stays the list')
+  await t.close()
+})
+
+test('a new conversation stays on the screen when the panel is made again, also with others in the list', { skip }, async () => {
+  const t = await open({ list: [one('a'), one('b')], theme: { theme: 'auto' } })
+  const { page } = t
+  const field = page.locator('textarea')
+  await page.getByRole('button', { name: 'New conversation' }).click()
+  await field.fill('A new thought')
+  const before = (await t.sent('seeing')).length
+  await t.say({ chat: { ...START.chat, title: 'Acme Support' } })
+  await page.getByText('Acme Support').waitFor()
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.waitForFunction(() => document.body.style.background === 'rgb(31, 41, 55)')
+  assert.equal(await field.isVisible(), true)
+  assert.equal(await field.inputValue(), 'A new thought')
+  assert.equal((await t.sent('seeing')).length, before, 'nothing else was on the screen in between')
+  assert.equal(await page.evaluate(() => ZipLoggerChatView.back()), true, 'and the list is there to go back to')
+  assert.equal(await field.isVisible(), false)
   await t.close()
 })
 

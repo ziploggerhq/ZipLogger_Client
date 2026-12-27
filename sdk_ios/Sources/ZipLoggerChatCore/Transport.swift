@@ -24,9 +24,11 @@ package struct Answer {
     private let receiver = Receiver()
     private var session: URLSession?
 
-    package init() {
+    /// `agent`: by it the team sees that this is a phone, or a tablet. iOS itself names only the app.
+    package init(agent: String? = nil) {
         let c = URLSessionConfiguration.ephemeral
         c.httpCookieStorage = nil
+        if let agent { c.httpAdditionalHeaders = ["User-Agent": agent] }
         c.httpShouldSetCookies = false
         c.httpCookieAcceptPolicy = .never
         c.urlCache = nil

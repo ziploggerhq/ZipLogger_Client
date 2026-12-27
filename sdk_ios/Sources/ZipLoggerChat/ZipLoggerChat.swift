@@ -73,9 +73,15 @@ import ZipLoggerChatCore
         begin()
     }
 
+    /// As Safari writes it.
+    private static var agent: String {
+        let version = UIDevice.current.systemVersion.replacingOccurrences(of: ".", with: "_")
+        return UIDevice.current.userInterfaceIdiom == .pad ? "ZipLoggerChat (iPad; CPU OS \(version) like Mac OS X)" : "ZipLoggerChat (iPhone; CPU iPhone OS \(version) like Mac OS X) Mobile"
+    }
+
     private func begin() {
         guard let setup, engine == nil else { return }
-        guard let service = Service(endpoint: setup.endpoint, key: setup.apiKey, transport: WebTransport()) else {
+        guard let service = Service(endpoint: setup.endpoint, key: setup.apiKey, transport: WebTransport(agent: Self.agent)) else {
             Self.warn("The key or the endpoint cannot be one. The chat does not start.")
             waiting = []
             tellAvailable(false)

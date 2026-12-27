@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'sha256-cFE3B9d7E52votmtfKnFmyoQVCeg3IjNAcBRO51ItV0='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'sha256-RHSC6tJgfnvbFOn+ng43wE/nSOm21KBqk46UfjShofw='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
@@ -182,7 +182,7 @@ const CSS = `
 .top{display:flex;align-items:center;gap:12px;flex:none;padding-block:14px;padding-inline:14px 54px;background:linear-gradient(135deg,var(--a),var(--a2));color:var(--at)}
 .top div{min-width:0;flex:1}.top b,.top small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top b{font-size:16px;line-height:1.3}.top small{font-size:13px;line-height:1.4}
 .top~.x,.back{color:var(--at);opacity:.9}.top~.x{top:17px;inset-inline-end:12px}.top~.x:hover,.back:hover{background:color-mix(in srgb,var(--at) 20%,transparent)}.top :focus-visible,.top~.x:focus-visible{outline-color:var(--at)}
-.back{flex:none;width:32px;height:32px;margin-inline-end:-6px;padding:0;border:0;border-radius:8px;background:none;font-size:22px;line-height:1}[dir=rtl] .back{scale:-1 1}
+.back{flex:none;width:32px;height:32px;margin-inline-end:-6px;padding:0;border:0;border-radius:8px;background:none;font-size:22px;line-height:1}
 .face{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--at) 22%,transparent);font-weight:700;font-size:17px;line-height:1}.face img{width:100%;height:100%;object-fit:cover}
 .log{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px}.log:focus-visible{outline-offset:-3px}
 .m{max-width:84%;padding:9px 13px;border-radius:min(18px,calc(var(--r)*1.4));background:rgba(127,127,127,.15);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}.m a{color:inherit;text-decoration:underline;text-underline-offset:2px}
@@ -218,6 +218,7 @@ function showChat(ctx) {
   const name = () => chat().title || chat().teamName || L.chat
   const title = el('b')
   const sub = el('small')
+  // The browser itself turns this sign round where people read from right to left.
   const backButton = el('button', { type: 'button', class: 'back', 'aria-label': L.conversations, onclick: () => { listing = true; draw(); panel.focus() } }, '\u2039')
   const log = el('div', { class: 'log', role: 'log', 'aria-label': L.conversation, tabindex: 0 })
   const list = el('div', { class: 'list' })
@@ -275,7 +276,7 @@ function showChat(ctx) {
       if (m.at && (!before?.at || day(before.at) !== day(m.at))) rows.push([`d${day(m.at)}`, () => el('div', { class: 'day', text: day(m.at) })])
       const who = m.from === 'visitor' ? L.you : m.name || chat().teamName || L.team
       if (!before || before.from !== m.from || before.name !== m.name || new Date(m.at) - new Date(before.at) > 600_000)
-        rows.push([`b${m.id}`, () => el('div', { class: m.from === 'visitor' ? 'by me' : 'by', text: [who, m.at && time(m.at, { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' \u00b7 ') })])
+        rows.push([`b${m.id}`, () => el('div', { class: m.from === 'visitor' ? 'by me' : 'by' }, el('bdi', { text: who }), m.at && ' \u00b7 ', m.at && el('bdi', { text: time(m.at, { hour: 'numeric', minute: '2-digit' }) }))])
       rows.push([`m${m.id}${m.state || ''}`, () => el('div', { class: `m${m.from === 'visitor' ? ' me' : ''}${m.state ? ' wait' : ''}`, dir: 'auto' }, text(m.text))])
       if (m.state === 'failed') rows.push([`f${m.id}`, () => el('div', { class: 'fail', role: 'alert' }, el('span', { class: 'err', style: 'margin:0', text: L.notSent }), el('button', { type: 'button', text: L.retry, onclick: () => store.again(m.id) }))])
       before = m
@@ -399,7 +400,7 @@ const screenCss = (l, size) => `
 .top,.log,.foot,.list,.start{border-left:env(safe-area-inset-left,0px) solid transparent;border-right:env(safe-area-inset-right,0px) solid transparent}
 .top{padding-top:calc(10px + env(safe-area-inset-top,0px));padding-bottom:10px;padding-inline-end:60px;min-height:48px;box-sizing:content-box;background-origin:border-box}
 .top~.x{top:calc(10px + env(safe-area-inset-top,0px));inset-inline-end:6px;margin-left:env(safe-area-inset-left,0px);margin-right:env(safe-area-inset-right,0px)}
-.top~.x,.back{width:48px;height:48px;font-size:26px}.back{margin-inline:-10px}[dir=rtl] .back{scale:none;transform:scaleX(-1)}
+.top~.x,.back{width:48px;height:48px;font-size:26px}.back{margin-inline:-10px}
 .top~.x:hover,.back:hover{background:none}.top~.x:active,.back:active{background:${faint(l.onAccent, 0.2)}}.face{background:${faint(l.onAccent, 0.22)}}
 .top b,.top small,.conv span:first-child{unicode-bidi:plaintext;text-align:-webkit-match-parent;text-align:match-parent}
 .m{max-width:min(84%,640px)}.m:not([dir]),textarea{unicode-bidi:plaintext}.m a{-webkit-touch-callout:none;-webkit-user-drag:none}
@@ -407,7 +408,7 @@ const screenCss = (l, size) => `
 .btn{min-height:48px}.fail{align-items:center}.fail button{min-width:48px;min-height:48px}.btn:active,.send:active,.conv:active{opacity:.7}
 .foot{border-top:0;box-shadow:0 -1px 0 var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.start{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.kb .foot,.kb .start{padding-bottom:12px}
 @media (max-height:360px){.log{flex-basis:0}.foot{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}.foot .err{flex:none}.mail{flex:0 1000 auto;min-height:20px;overflow:auto}.write{flex:0 1 auto;min-height:48px}.mail:focus-within{flex-shrink:1}.mail:focus-within~.write{flex-shrink:1000}.write textarea{max-height:min(140px,100%)}}
-@media (max-height:${Math.max(240, Math.round(size * 2.4))}px){.top{padding-top:calc(2px + env(safe-area-inset-top,0px));padding-bottom:2px}.top~.x{top:calc(2px + env(safe-area-inset-top,0px))}.log{padding-block:0}.foot{padding-block:6px}.foot .err{margin-bottom:2px}.mail{margin-bottom:4px}}
+@media (max-height:${Math.max(240, Math.round(size * 2.4))}px){.top{padding-top:calc(2px + env(safe-area-inset-top,0px));padding-bottom:2px}.top~.x{top:calc(2px + env(safe-area-inset-top,0px))}.log{padding-block:0}.foot{padding-block:6px}.foot .err{margin-bottom:2px}.mail{margin-bottom:4px}.mail:focus-within~.write textarea{padding-block:var(--tight)}}
 @media (max-height:${Math.max(160, Math.round(size * 1.6))}px){.box{padding-top:env(safe-area-inset-top,0px)}.top,.top~.x{display:none}}`
 function restyle(root, css) {
   // A constructed sheet is stronger than a style element: this one goes where the panel's own went.
@@ -487,6 +488,8 @@ function mount() {
     view = showChat({ theme, labels, store, chat: () => store.state.chat, draft: () => (was ? was.text : store.state.draft), keepDraft: (text) => { if (!filling) tell({ type: 'draft', text }) }, quiet: true, closed: () => {} })
     if (listing === false) { store.state = { ...store.state, list }; view.draw() }
     restyle(view.host.shadowRoot, screenCss(l, textSize()))
+    // While the email is written over a keyboard, the box has 48 pixels: a line of large letters gets the room around it too.
+    $('textarea').style.setProperty('--tight', `${Math.min(11, Math.max(0, (46 - parseFloat(getComputedStyle($('textarea')).lineHeight)) / 2)) || 0}px`)
     fill($('textarea').value)      // measured before these styles were there
     if (listing) $('.back').click()
     if (was) {
@@ -517,7 +520,7 @@ function mount() {
     const listing = !first && view.seeing() === false
     // The app opened something (a notification, a prepared message) over the list. Only a new panel leaves the list without a tap.
     const leave = listing && ((!!current && current !== at) || openVersion !== opened)
-    if (wanted !== drawn || leave) { make(theme, labels, first ? store.state.listing : leave ? false : listing || undefined); drawn = wanted } else view.draw()
+    if (wanted !== drawn || leave) { make(theme, labels, first ? store.state.listing : listing && !leave); drawn = wanted } else view.draw()
     at = current
     opened = openVersion
     if (!first && draftVersion !== version) fill(draft)

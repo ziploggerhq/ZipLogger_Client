@@ -107,9 +107,9 @@ import XCTest
         XCTAssertEqual(all[0].kind, .greeting("Hi!"))
         XCTAssertEqual(all[1].kind, .day("Fri, Dec 25"))
         guard case .by(let me, true) = all[2].kind, case .by(let noa, false) = all[8].kind, case .by(let team, false) = all[10].kind else { return XCTFail("not who wrote it") }
-        XCTAssertTrue(me.hasPrefix("Me · 10:00"), me)
-        XCTAssertTrue(noa.hasPrefix("Noa · 9:00"), noa)
-        XCTAssertTrue(team.hasPrefix("Team · "), team)
+        XCTAssertTrue(me.hasPrefix("\u{2068}Me\u{2069} · \u{2068}10:00"), me)
+        XCTAssertTrue(noa.hasPrefix("\u{2068}Noa\u{2069} · \u{2068}9:00"), noa)
+        XCTAssertTrue(team.hasPrefix("\u{2068}Team\u{2069} · "), team)
         XCTAssertEqual(all[13].kind, .message("six", mine: true, waiting: true))
         XCTAssertEqual(all[15].kind, .failed(id: "g"))
         // Earlier messages come before the greeting.

@@ -41,7 +41,7 @@ No launcher button is drawn over the app; the app has its own.
 - Tokens: iOS Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), Android private storage encrypted with a key in
   AndroidKeyStore. When the key is lost (restored backup), start with a new token; never crash. Excluded from backups.
 - Before the first unlock after a restart none of it can be read, which must not be taken for "nothing stored". There is no engine then:
-  `identify`, `logout` and `setPushToken` wait, `open` answers false, and nothing is written.
+  `identify`, `logout` and `setPushToken` wait (also over another `start`), `open` answers false, and nothing is written.
 - Nothing of it, and no message text, is ever logged.
 
 ## The engine
@@ -55,7 +55,8 @@ missing (`read`), never from the last message; "arrived" is told once. Unsent me
 Looking for answers, only while the app is in the foreground: chat open 4 s (thread) / 10 s (list), closed 30 s within an hour of the last
 message, 2 minutes within 14 days, otherwise not; after failures 5 s doubling up to 5 minutes; after a 4xx that is not 429, 15 minutes.
 On coming to the foreground at once. Never in the background: that is what push is for. No request at all before somebody
-wrote or is signed with a `userHash`, except the one `bootstrap`.
+wrote or is signed with a `userHash`, except the one `bootstrap`, and the one that registers the device when the app gives a push token
+(also in the background, see Push).
 
 `bootstrap` is asked at start, after a change of user, and when the app comes back and the last one is older than `ttlSeconds`. The last
 good answer (theme, chat) is kept for offline starts. `enabled:false` or no `chat` = not available; an open chat closes.
@@ -85,7 +86,7 @@ the same defaults and rules as `look()` in `dom.js` (only #rrggbb; `light` | `da
 addresses become links and open outside the app. No "typing", no "online": nothing the team did not say.
 Accessibility: TalkBack/VoiceOver labels on every control, a new answer is announced (several at once in one text, "name: words" each), font
 scaling, 44pt/48dp targets, keyboard never covers the box. Where there is little room above it (a phone lying down), the box keeps at least one
-line, the email field scrolls, and the header goes away while somebody writes. An email that is none is said to be wrong, never left out silently.
+line, the email field scrolls, and the header goes away where it does not fit. An email that is none is said to be wrong, never left out silently.
 What is opened from outside (`open`, a notification) while the list is on the screen leaves the list.
 Pictures: https only, no cookies, failing = the letter.
 

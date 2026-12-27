@@ -92,7 +92,7 @@ export function start(port = 15960) {
       if (s.mode === 'offline') { req.socket.destroy(); return }
       const path = url.pathname.replace('/engage/v1/', '')
       const r = s.mode === '503' ? refuse(503, 'try_again') : req.headers['x-api-key'] !== 'zk_sample' ? refuse(401, 'invalid_key') : engage(path, b)
-      s.calls.push({ at: Date.now(), path, status: r.status || 200, body: b })
+      s.calls.push({ at: Date.now(), path, status: r.status || 200, body: b, agent: req.headers['user-agent'] })
       setTimeout(() => say(r.status || 200, r.body, r.headers), s.delayMs)
     })
   })

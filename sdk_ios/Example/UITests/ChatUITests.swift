@@ -148,6 +148,8 @@ class ChatUITests: XCTestCase {
         say("My order did not arrive")
         until("the message at the server") { self.sent == ["My order did not arrive"] }
         keyboardCoversNothing()
+        let agent = (test("state")["calls"] as? [[String: Any]])?.last?["agent"] as? String ?? ""
+        XCTAssertTrue(agent.contains("iPhone; CPU iPhone OS") && agent.hasSuffix(" Mobile"), "the team sees that it is a phone, not: \(agent)")
         test("answer", ["text": "Which order is it?", "name": "Noa"])
         see("Which order is it?")
         see("Noa")
