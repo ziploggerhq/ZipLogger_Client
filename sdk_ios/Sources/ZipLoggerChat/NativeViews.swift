@@ -51,12 +51,8 @@ import ZipLoggerChatCore
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        back.setImage(UIImage(systemName: "chevron.backward"), for: .normal)
         back.accessibilityIdentifier = "zl-back"
-        close.setImage(UIImage(systemName: "xmark"), for: .normal)
         close.accessibilityIdentifier = "zl-close"
-        // Grow with the texts beside them, also while the chat is open.
-        for b in [back, close] { b.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(textStyle: .body), forImageIn: .normal) }
         title.accessibilityTraits = .header
         title.accessibilityIdentifier = "zl-title"
         letter.adjustsFontForContentSizeCategory = false          // the circle does not grow
@@ -113,7 +109,12 @@ import ZipLoggerChatCore
             g.endPoint = CGPoint(x: 1, y: 1)
         }
         for v in [title, subtitle, letter] { v.textColor = on }
-        for b in [back, close] { b.tintColor = on }
+        // Made again, because the text size may be another one.
+        let size = UIImage.SymbolConfiguration(font: .preferredFont(forTextStyle: .body))
+        for (b, name) in [(back, "chevron.backward"), (close, "xmark")] {
+            b.tintColor = on
+            b.setImage(UIImage(systemName: name, withConfiguration: size), for: .normal)
+        }
         face.backgroundColor = UIColor(look.onAccent, alpha: 0.22)
     }
 

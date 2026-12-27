@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'sha256-JfsM3Sv5a0VarY0//nFkhrLRyQvwJAt36hIQan6iUfM='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'sha256-cFE3B9d7E52votmtfKnFmyoQVCeg3IjNAcBRO51ItV0='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
@@ -407,7 +407,8 @@ const screenCss = (l, size) => `
 .btn{min-height:48px}.fail{align-items:center}.fail button{min-width:48px;min-height:48px}.btn:active,.send:active,.conv:active{opacity:.7}
 .foot{border-top:0;box-shadow:0 -1px 0 var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.start{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.kb .foot,.kb .start{padding-bottom:12px}
 @media (max-height:360px){.log{flex-basis:0}.foot{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}.foot .err{flex:none}.mail{flex:0 1000 auto;min-height:20px;overflow:auto}.write{flex:0 1 auto;min-height:48px}.mail:focus-within{flex-shrink:1}.mail:focus-within~.write{flex-shrink:1000}.write textarea{max-height:min(140px,100%)}}
-@media (max-height:240px){.box{padding-top:env(safe-area-inset-top,0px)}.top,.top~.x{display:none}.log{padding-block:0}.foot{padding-block:6px}.foot .err{margin-bottom:2px}.mail{margin-bottom:4px}}`
+@media (max-height:${Math.max(240, Math.round(size * 2.4))}px){.top{padding-top:calc(2px + env(safe-area-inset-top,0px));padding-bottom:2px}.top~.x{top:calc(2px + env(safe-area-inset-top,0px))}.log{padding-block:0}.foot{padding-block:6px}.foot .err{margin-bottom:2px}.mail{margin-bottom:4px}}
+@media (max-height:${Math.max(160, Math.round(size * 1.6))}px){.box{padding-top:env(safe-area-inset-top,0px)}.top,.top~.x{display:none}}`
 function restyle(root, css) {
   // A constructed sheet is stronger than a style element: this one goes where the panel's own went.
   if (root.adoptedStyleSheets?.length) {

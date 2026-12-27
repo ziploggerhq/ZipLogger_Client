@@ -75,7 +75,8 @@ export class Store {
 export const faint = (hex, opacity) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${opacity})`
 
 /** What is different from the panel in a site: it is the screen. Controls are 48 pixels, and nothing is under a notch or a keyboard. */
-// A phone lying down has little left above its keyboard: the box to write in keeps its place, the email scrolls, and the header goes.
+// A phone lying down has little left above its keyboard: the box to write in keeps its place, the email scrolls, and
+// the header goes where it does not fit (it needs 52 pixels, and more with larger letters).
 // iOS zooms the page to a field with letters below 16 pixels, counted after the text size: there the smaller ones are made up for.
 const screenCss = (l, size) => `
 .z{--line:${faint(l.text, 0.18)};--soft:${faint(l.text, 0.07)};-webkit-text-size-adjust:${size}%;text-size-adjust:${size}%;-webkit-tap-highlight-color:transparent}
@@ -91,7 +92,8 @@ const screenCss = (l, size) => `
 .btn{min-height:48px}.fail{align-items:center}.fail button{min-width:48px;min-height:48px}.btn:active,.send:active,.conv:active{opacity:.7}
 .foot{border-top:0;box-shadow:0 -1px 0 var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.start{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.kb .foot,.kb .start{padding-bottom:12px}
 @media (max-height:360px){.log{flex-basis:0}.foot{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}.foot .err{flex:none}.mail{flex:0 1000 auto;min-height:20px;overflow:auto}.write{flex:0 1 auto;min-height:48px}.mail:focus-within{flex-shrink:1}.mail:focus-within~.write{flex-shrink:1000}.write textarea{max-height:min(140px,100%)}}
-@media (max-height:240px){.box{padding-top:env(safe-area-inset-top,0px)}.top,.top~.x{display:none}.log{padding-block:0}.foot{padding-block:6px}.foot .err{margin-bottom:2px}.mail{margin-bottom:4px}}`
+@media (max-height:${Math.max(240, Math.round(size * 2.4))}px){.top{padding-top:calc(2px + env(safe-area-inset-top,0px));padding-bottom:2px}.top~.x{top:calc(2px + env(safe-area-inset-top,0px))}.log{padding-block:0}.foot{padding-block:6px}.foot .err{margin-bottom:2px}.mail{margin-bottom:4px}}
+@media (max-height:${Math.max(160, Math.round(size * 1.6))}px){.box{padding-top:env(safe-area-inset-top,0px)}.top,.top~.x{display:none}}`
 
 function restyle(root, css) {
   // A constructed sheet is stronger than a style element: this one goes where the panel's own went.

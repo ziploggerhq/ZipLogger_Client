@@ -159,7 +159,7 @@ test('a screen that is made again begins where the last one was', { skip }, asyn
 })
 
 test('lying down with the keyboard: the box is above it, and the email is not lost', { skip }, async () => {
-  for (const [height, ios] of [[150, false], [105, false], [120, true]]) {
+  for (const [height, ios] of [[150, false], [105, false], [120, true], [165, true], [190, true]]) {
     const t = await open({ wantsEmail: true }, { view: { width: 780, height: 330 }, ios })
     const { page } = t
     const at = (selector) => page.evaluate((s) => { const r = document.querySelector('ziplogger-engage').shadowRoot; const x = r.querySelector(s).getBoundingClientRect(); return { top: x.top, bottom: x.bottom, height: x.height, moved: r.querySelector('.box').scrollTop } }, selector)
@@ -173,6 +173,8 @@ test('lying down with the keyboard: the box is above it, and the email is not lo
     await page.keyboard.insertText('word '.repeat(300))
     await fits('many lines')
     await t.shot(`9-lying-${height}`)
+    // An iPhone has no back button: where there is room for the header, it stays.
+    assert.equal(await page.getByRole('button', { name: 'Close' }).isVisible(), height > 160, `${height}: Close`)
     await page.getByRole('button', { name: 'Send' }).click()
     assert.deepEqual(await t.sent('send'), [], 'what is no address is not left out without a word')
     await fits('the error')
