@@ -5,7 +5,7 @@ import ZipLoggerChatCore
 
 /// The "web" look: the browser SDK's panel in a web view. The page is one file of this package. It gets the conversations from the app
 /// and no key, no secret and no address; it has no network but https pictures (its own Content-Security-Policy), and can go nowhere.
-@MainActor final class WebChat: UIViewController, ChatScreen, WKNavigationDelegate, WKUIDelegate {
+@MainActor final class WebChat: UIViewController, ChatScreen, WKNavigationDelegate, WKUIDelegate, UIScrollViewDelegate {
     private let html: String
     private let broken: () -> Void
     private let page: WKWebView
@@ -55,15 +55,32 @@ import ZipLoggerChatCore
     }
 
     override func loadView() {
-        // The page itself keeps clear of the notch and of the keyboard.
+        // The page itself keeps clear of the notch.
         page.scrollView.contentInsetAdjustmentBehavior = .never
         page.scrollView.isScrollEnabled = false
         page.scrollView.bounces = false
+        page.scrollView.delegate = self
         page.isOpaque = false          // no white flash before the page has its colours
         page.backgroundColor = .clear
         page.scrollView.backgroundColor = .clear
         page.accessibilityIdentifier = "zl-web"
-        view = page
+        page.translatesAutoresizingMaskIntoConstraints = false
+        let around = UIView()
+        around.backgroundColor = .clear
+        around.addSubview(page)
+        NSLayoutConstraint.activate([
+            page.topAnchor.constraint(equalTo: around.topAnchor),
+            page.leadingAnchor.constraint(equalTo: around.leadingAnchor),
+            page.trailingAnchor.constraint(equalTo: around.trailingAnchor),
+            // Under the keyboard, WebKit would push the page up until its header is off the screen.
+            page.bottomAnchor.constraint(equalTo: around.keyboardLayoutGuide.topAnchor),
+        ])
+        view = around
+    }
+
+    /// The page is never longer than the screen. WebKit moves it all the same to show the box while the keyboard is still coming.
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if scrollView.contentOffset != .zero { scrollView.contentOffset = .zero }
     }
 
     override func viewDidLoad() {

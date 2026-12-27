@@ -7,6 +7,7 @@ class ChatUITests: XCTestCase {
     private var web: Bool { Self.web }
     private var app: XCUIApplication!
     private var resized = false
+    private var darkened = false
 
     override class var defaultTestSuite: XCTestSuite {
         // This class only holds the scenarios.
@@ -16,14 +17,13 @@ class ChatUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        XCUIDevice.shared.appearance = .light
         test("reset")
     }
 
     override func tearDownWithError() throws {
         if (testRun?.failureCount ?? 0) > 0 { shot("failed") }
         app?.terminate()
-        XCUIDevice.shared.appearance = .light
+        if darkened { appearance("light") }
         if resized { textSize("large") }
     }
 
@@ -35,6 +35,11 @@ class ChatUITests: XCTestCase {
     private func textSize(_ size: String) {
         resized = size != "large"
         XCTAssertNil(ask("15961/text-size/\(size)", [:], 60)["error"])
+    }
+
+    private func appearance(_ name: String) {
+        darkened = name != "light"
+        XCTAssertNil(ask("15961/appearance/\(name)", [:], 60)["error"])
     }
 
     private func ask(_ what: String, _ body: [String: Any], _ seconds: TimeInterval = 10) -> [String: Any] {
@@ -88,6 +93,8 @@ class ChatUITests: XCTestCase {
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "turn off Simulator → I/O → Keyboard → Connect Hardware Keyboard")
         field.typeText(words)
+        // The first keyboard of a simulator is slow, and a tap would come before the last letters.
+        until("what was typed") { (self.field.value as? String)?.hasSuffix(words) == true }
     }
 
     private func say(_ words: String, send: String = "Send") {
@@ -112,10 +119,23 @@ class ChatUITests: XCTestCase {
         add(a)
     }
 
-    private func keyboardCoversNothing() {
+    private func keyboardCoversNothing(close: String = "Close") {
+        // Nor does it push the header off the screen.
+        XCTAssertTrue(button("zl-close", close).isHittable, "the header is not on the screen")
         let keyboard = app.keyboards.firstMatch
         guard keyboard.exists else { return XCTFail("no keyboard") }
         XCTAssertLessThanOrEqual(field.frame.maxY, keyboard.frame.minY + 1, "the keyboard is over the box")
+    }
+
+    /// Whether the middle of the screen is dark, as somebody sees it.
+    private var isDark: Bool {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage,
+              let part = image.cropping(to: CGRect(x: image.width / 4, y: image.height * 2 / 5, width: image.width / 2, height: image.height / 10)) else { XCTFail("no screenshot"); return false }
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let one = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        one?.interpolationQuality = .medium
+        one?.draw(part, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Int(pixel[0]) + Int(pixel[1]) + Int(pixel[2]) < 3 * 90
     }
 
     // ---- scenarios --------------------------------------------------------------------------------------------------------
@@ -200,6 +220,7 @@ class ChatUITests: XCTestCase {
         until("the message at the server") { self.sent.count == 1 }
         test("answer", ["text": "הנה 2 תשובות: https://example.com/עזרה."])
         see("הנה 2 תשובות")
+        keyboardCoversNothing(close: "סגירה")
         // Close is on the left, and the send button too.
         XCTAssertLessThan(button("zl-close", "סגירה").frame.midX, app.frame.midX)
         XCTAssertLessThan(button("zl-send", "שליחה").frame.midX, field.frame.midX)
@@ -208,14 +229,17 @@ class ChatUITests: XCTestCase {
 
     func testDark() {
         test("reset", ["theme": ["theme": "auto", "accentColor": "#7c3aed"]])
-        XCUIDevice.shared.appearance = .dark
+        appearance("dark")
         launch()
         open()
         say("In the dark")
         until("the message at the server") { self.sent.count == 1 }
+        see("In the dark")
+        until("a dark chat", 10) { self.isDark }
         shot("dark")
         // And while it is open.
-        XCUIDevice.shared.appearance = .light
+        appearance("light")
+        until("a light chat", 10) { !self.isDark }
         see("In the dark")
         shot("dark-to-light")
     }
@@ -338,6 +362,14 @@ class ChatUITests: XCTestCase {
         open()
         see("Message number 80")
         shot("long")
+        // The page before it, for whoever reads back.
+        let older = button("zl-older", "Earlier messages")
+        for _ in 0..<15 where !(older.exists && older.isHittable) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)))
+        }
+        older.tap()
+        until("the first messages") { self.text("Message number 30").exists }
+        shot("older")
     }
 
     func testALinkOpensOutsideAndTheChatStays() {

@@ -6,7 +6,9 @@ options:
 packages:
   ZipLoggerChat: { path: ../.. }
 settings:
-  CODE_SIGNING_ALLOWED: NO
+  # Signed by nobody, for the simulator only: an app without any signature has no Keychain there.
+  CODE_SIGN_IDENTITY: "-"
+  CODE_SIGNING_REQUIRED: NO
   SWIFT_VERSION: "5.0"
 targets:
   Example:

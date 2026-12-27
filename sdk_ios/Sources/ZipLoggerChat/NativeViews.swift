@@ -131,6 +131,7 @@ import ZipLoggerChatCore
     static let mine = "mine", team = "team"
     private let bubble = UIView()
     private let words = UITextView()
+    private var followed: TimeInterval = -1
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -143,6 +144,9 @@ import ZipLoggerChatCore
         words.textContainer.lineFragmentPadding = 0
         words.dataDetectorTypes = []
         words.delegate = self
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        tap.delegate = self
+        words.addGestureRecognizer(tap)
         words.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         bubble.layer.cornerCurve = .continuous
         for v in [bubble, words] { v.translatesAutoresizingMaskIntoConstraints = false }
@@ -193,8 +197,30 @@ import ZipLoggerChatCore
 
     // Pressed: opened outside. Held: nothing, because the preview would load the page inside the app.
     func textView(_ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange, interaction: UITextItemInteraction) -> Bool {
-        if interaction == .invokeDefaultAction { openOutside(URL) }
+        if interaction == .invokeDefaultAction { follow(URL) }
         return false
+    }
+
+    // A text view only takes a slow tap for one on a link. This one takes every tap; the text view's own stays for VoiceOver.
+    @objc private func tapped(_ tap: UITapGestureRecognizer) {
+        let point = tap.location(in: words)
+        var url: URL?
+        words.attributedText.enumerateAttribute(.link, in: NSRange(location: 0, length: words.attributedText.length)) { value, range, stop in
+            guard let link = value as? URL, let from = words.position(from: words.beginningOfDocument, offset: range.location),
+                  let to = words.position(from: from, offset: range.length), let there = words.textRange(from: from, to: to) else { return }
+            if words.selectionRects(for: there).contains(where: { $0.rect.insetBy(dx: -4, dy: -6).contains(point) }) { url = link; stop.pointee = true }
+        }
+        if let url { follow(url) }
+    }
+
+    override func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { gestureRecognizer.view === words }
+
+    /// One tap can come both ways.
+    private func follow(_ url: URL) {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - followed > 1 else { return }
+        followed = now
+        openOutside(url)
     }
 }
 
@@ -391,7 +417,6 @@ import ZipLoggerChatCore
         field.delegate = self
         field.accessibilityLabel = labels["writeMessage"]
         field.accessibilityIdentifier = "zl-field"
-        field.addSubview(hint)
         hint.text = labels["writeMessage"]
         hint.isAccessibilityElement = false
         hint.isUserInteractionEnabled = false
@@ -427,6 +452,8 @@ import ZipLoggerChatCore
         all.spacing = 8
         all.translatesAutoresizingMaskIntoConstraints = false
         addSubview(all)
+        // Beside the field and not in it: inside a text view, "leading" is another place in a right-to-left app.
+        addSubview(hint)
         NSLayoutConstraint.activate([
             line.topAnchor.constraint(equalTo: topAnchor), line.leadingAnchor.constraint(equalTo: leadingAnchor), line.trailingAnchor.constraint(equalTo: trailingAnchor),
             line.heightAnchor.constraint(equalToConstant: 1),
@@ -480,7 +507,10 @@ import ZipLoggerChatCore
         emailField.textColor = text
         emailField.backgroundColor = back
         problem.textColor = UIColor(look.error)
-        width = 0          // the text size may be another one
+        // The text size may be another one, and the field hears of it later than this.
+        field.font = .preferredFont(forTextStyle: .body)
+        hint.font = .preferredFont(forTextStyle: .body)
+        width = 0
         setNeedsLayout()
     }
 

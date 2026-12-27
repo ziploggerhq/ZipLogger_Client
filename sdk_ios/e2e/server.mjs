@@ -16,6 +16,8 @@ createServer((req, res) => {
   const json = { 'Content-Type': 'application/json' }
   const [, what, which] = new URL(req.url, 'http://x').pathname.split('/')
   switch (what) {
+    // The simulator's own dark mode: the one XCUIDevice sets does not reach every simulator.
+    case 'appearance': execFile('xcrun', ['simctl', 'ui', process.env.ZL_SIMULATOR || 'booted', 'appearance', String(which)], (error) => { res.writeHead(error ? 500 : 200, json); res.end(JSON.stringify({ error: error?.message })) }); break
     // The simulator's text size, which a UI test cannot change itself: extra-small … large (as it comes) … accessibility-extra-extra-extra-large.
     case 'text-size': execFile('xcrun', ['simctl', 'ui', process.env.ZL_SIMULATOR || 'booted', 'content_size', String(which)], (error) => { res.writeHead(error ? 500 : 200, json); res.end(JSON.stringify({ error: error?.message })) }); break
     // With the key and the secret in it, a request that follows this hands them to somebody else.
