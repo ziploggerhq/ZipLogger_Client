@@ -17,8 +17,19 @@ ZL_SIMULATOR="$UDID" node server.mjs > "$OUT/server.log" 2>&1 & SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 # The tests type on the keyboard of the screen.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
-xcrun simctl boot "$UDID" 2>/dev/null || true
+fresh=0
+xcrun simctl boot "$UDID" 2>/dev/null && fresh=1
 xcrun simctl bootstatus "$UDID" >/dev/null
+# In its first minutes a simulator starts every widget and service of iOS at once. On a Mac with few cores it then hangs for up to half a
+# minute at a time and loses taps. Safari is opened here for its slow first time: a test goes there and back.
+if [ $fresh = 1 ]; then
+  began=$SECONDS
+  xcrun simctl openurl "$UDID" http://localhost:15961/was-followed || true
+  sleep 20
+  until [ $((SECONDS - began)) -ge 300 ] || awk -v most="$(($(sysctl -n hw.ncpu) * 2))" '{exit !($2 < most)}' <<< "$(sysctl -n vm.loadavg)"; do sleep 5; done
+  xcrun simctl terminate "$UDID" com.apple.mobilesafari || true
+  echo "The simulator had $((SECONDS - began)) s to come to rest, the load is $(sysctl -n vm.loadavg)"
+fi
 only=()
 case "${LOOK:-}" in
   native) only=(-only-testing:UITests/NativeUITests) ;;
