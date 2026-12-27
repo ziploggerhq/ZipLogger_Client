@@ -171,5 +171,5 @@ node e2e/run.mjs --apk sample/build/outputs/apk/minified/sample-minified.apk
 ./gradlew :chat:publishReleasePublicationToCheckRepository    # what would be published, in chat/build/repository
 ```
 
-`run.mjs` erases the data of the sample app and changes settings of the emulator (animations, text size, language, accessibility service).
+`run.mjs` erases the data of the sample app and changes settings of the emulator (animations, text and display size, language, accessibility service).
 To try the sample by hand: `node e2e/server.mjs`, then start the app.

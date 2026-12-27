@@ -53,8 +53,8 @@ public object ZipLoggerChat {
         val problem = settings.problem()
         if (problem != null) { Log.e(TAG, "Not started: $problem"); return@onMain }
         if (runtime?.settings == settings) return@onMain
-        runtime?.stop()
-        runtime = Runtime(context.applicationContext ?: context, settings, ::tellUnread, ::tellAvailable).also { it.start() }
+        val waiting = runtime?.stop() ?: emptyList()
+        runtime = Runtime(context.applicationContext ?: context, settings, ::tellUnread, ::tellAvailable, waiting).also { it.start() }
     }
 
     /**
@@ -128,7 +128,8 @@ public object ZipLoggerChat {
         answer("handleNotification") { r ->
             if (orNull(from) == null) { Log.w(TAG, "handleNotification: the context is missing"); return@answer false }
             val e = r.engine()
-            if (e == null) r.whenReady { if (it.open(null, id)) r.show(from) }
+            // Not `r`: it can be another one by then.
+            if (e == null) r.whenReady { if (it.open(null, id)) runtime?.show(from) }
             e?.open(null, id) == true && r.show(from)
         }
         return true

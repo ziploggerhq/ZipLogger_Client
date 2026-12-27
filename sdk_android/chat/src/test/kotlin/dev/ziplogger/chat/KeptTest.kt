@@ -47,6 +47,41 @@ class KeptTest {
         assertEquals("said once", 1, problems.size)
     }
 
+    @Test fun `what is written while an earlier one waits for its next try is tried at once`() {
+        val k = start()
+        ring.problem = ProviderException("busy")
+        k.write("{\"a\":1}"); repeat(4) { timers.run() }
+        assertEquals(listOf(80_000L), timers.waiting())
+        ring.problem = null
+        k.write("{\"a\":2}")
+        assertEquals(2, onPaper().getInt("a")); assertEquals("nothing is left to try", listOf<Long>(), timers.waiting())
+        // And the next trouble begins with a short wait again.
+        ring.problem = ProviderException("busy"); k.write("{\"a\":3}")
+        assertEquals(listOf(5_000L), timers.waiting()); assertEquals(2, problems.size)
+    }
+
+    @Test fun `what waits for its next try is tried once more before somebody else reads the file`() {
+        val k = start()
+        paper.problem = IOException()
+        k.write("{\"a\":1}")
+        paper.problem = null
+        k.finish()
+        assertEquals(1, start().read()!!.getInt("a"))
+        val same = paper.bytes!!
+        k.finish(); assertArrayEquals("nothing waited", same, paper.bytes)
+    }
+
+    @Test fun `what was said before the file could be read is put into it before somebody else reads it`() {
+        start().write("{\"tokens\":[1],\"userHash\":\"old\"}")
+        ring.problem = ProviderException()
+        val k = start(); k.write("{\"userHash\":\"new\"}")
+        val before = paper.bytes!!
+        k.finish(); assertArrayEquals("still not readable", before, paper.bytes)
+        ring.problem = null
+        k.finish()
+        start().read()!!.let { assertEquals("new", it.getString("userHash")); assertEquals("[1]", it.getJSONArray("tokens").toString()) }
+    }
+
     @Test fun `busy for a moment is not even noticed`() {
         val k = start(); k.write("{\"a\":1}")
         ring.hiccups.add(ProviderException()); ring.hiccups.add(InvalidKeyException())

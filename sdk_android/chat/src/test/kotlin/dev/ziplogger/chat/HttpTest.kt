@@ -30,7 +30,7 @@ class HttpTest {
                 }
             }.apply { isDaemon = true }.start()
             val got = CompletableFuture<Answer>()
-            main.execute { Http("http://127.0.0.1:${server.localPort}", "zk_1", { Thread(it).start() }, scheduler, timeout).post("/engage/v1/bootstrap", JSONObject().put("a", 1)) { got.complete(it) } }
+            main.execute { Http("http://127.0.0.1:${server.localPort}", "zk_1", { Thread(it).start() }, scheduler, timeout, "Phone/1 Mobile").post("/engage/v1/bootstrap", JSONObject().put("a", 1)) { got.complete(it) } }
             return got.get(10, TimeUnit.SECONDS) to request.get(1, TimeUnit.SECONDS)
         }
     }
@@ -39,7 +39,7 @@ class HttpTest {
     @Test fun `a question and its answer`() {
         val (a, request) = ask(http("200 OK", """{"enabled":true}"""))
         assertTrue(a.data!!.getBoolean("enabled"))
-        assertTrue(request.startsWith("POST /engage/v1/bootstrap HTTP/1.1")); assertTrue(request.contains("X-Api-Key: zk_1")); assertTrue(request.contains("Content-Type: application/json")); assertTrue(request.endsWith("""{"a":1}"""))
+        assertTrue(request.startsWith("POST /engage/v1/bootstrap HTTP/1.1")); assertTrue(request.contains("X-Api-Key: zk_1")); assertTrue(request.contains("User-Agent: Phone/1 Mobile\r\n")); assertTrue(request.contains("Content-Type: application/json")); assertTrue(request.endsWith("""{"a":1}"""))
     }
 
     @Test fun `no is no, and when to come back`() {

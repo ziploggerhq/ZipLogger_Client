@@ -42,6 +42,7 @@ internal class WebPanel(private val activity: Activity, private val engine: Engi
     private val main = Handler(Looper.getMainLooper())
     private val s = Style(activity, look)
     private val web = WebView(activity)           // throws where there is no web view
+    private val zoom = (activity.resources.configuration.fontScale * 100).toInt()
     private var top = 0
     override val view: FrameLayout = object : FrameLayout(activity) { override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w, h, oldw, oldh); paint() } }.apply { addView(web) }
     private var ready = false
@@ -72,7 +73,7 @@ internal class WebPanel(private val activity: Activity, private val engine: Engi
             javaScriptCanOpenWindowsAutomatically = false
             setSupportZoom(false)
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            textZoom = (activity.resources.configuration.fontScale * 100).toInt()
+            textZoom = zoom
         }
         // Only of this web view: whether the app's others take cookies is not ours to say.
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
@@ -116,6 +117,7 @@ internal class WebPanel(private val activity: Activity, private val engine: Engi
         // Where the user was is only for the beginning. After that the page knows it better.
         if (told.isEmpty()) state.with("listing", listed)
         told = text
+        paint()
         // The draft is only read when its version is another one. Every letter of it is no reason to draw.
         web.evaluateJavascript("ZipLoggerChatView.state(${state.put("draft", engine.draft()).asLiteral()})", null)
     }
@@ -135,10 +137,15 @@ internal class WebPanel(private val activity: Activity, private val engine: Engi
         paint()
     }
 
-    /** The page's own header is 68 high, and gone where the page is no higher than 240 (bridge.js). What is around it goes on in its colours. */
+    /**
+     * What is around the page's own header goes on in its colours, so this has to say the same as bridge.js and chat.js: two lines of
+     * text, or 48, and 10 above and below; 2 where the page is no higher than 240; and no header up to 160.
+     */
     private fun paint() {
         val high = view.height - view.paddingTop - view.paddingBottom
-        view.background = HeaderDrawable(look, top, if (view.height > 0 && high <= s.dp(240)) top else top + s.dp(68))
+        val lines = 16 * 1.3f + if (listed == true || engine.chat?.text("replyTime").isNullOrEmpty()) 0f else 13 * 1.4f
+        val header = maxOf(48f, lines * zoom / 100) + if (view.height > 0 && high <= s.dp(240)) 4 else 20
+        view.background = HeaderDrawable(look, top, if (view.height > 0 && high <= s.dp(160)) top else top + s.dp(header))
     }
 
     override fun save(to: Bundle) {
@@ -178,6 +185,7 @@ internal class WebPanel(private val activity: Activity, private val engine: Engi
             "draft" -> m.text("text")?.takeIf { it.length <= Engine.MAX_TEXT }?.let(engine::keepDraft)
             "seeing" -> {
                 listed = m.opt("id") == false
+                paint()
                 val now = id?.takeIf { it == engine.current() }
                 if (now != seeing) { seeing = now; engine.looked() }
                 host.moved()

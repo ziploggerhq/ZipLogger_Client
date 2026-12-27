@@ -6,7 +6,7 @@ app. The same conversations and the same inbox as the [chat on your website](../
 | | iOS | Android |
 |---|---|---|
 | Needs | iOS 15 | Android 7.0 (API 24); the app compiles against API 34 or later |
-| Code | [`sdk_ios`](../sdk_ios/README.md) | [`sdk_android`](../sdk_android) |
+| Code | [`sdk_ios`](../sdk_ios/README.md) | [`sdk_android`](../sdk_android/README.md) |
 
 > **Not released yet.** Neither SDK is in a package registry, and no version tag of this repository contains them. Notifications were
 > tested against stand-ins for Apple's and Google's servers, not against the real ones.

@@ -67,7 +67,7 @@ internal data class Settings(val apiKey: String, val endpoint: String, val look:
 }
 
 /** One `start`: the engine, and the parts of Android it stands on. */
-internal class Runtime(private val context: Context, val settings: Settings, private val unread: (Int) -> Unit, private val available: (Boolean) -> Unit) {
+internal class Runtime(private val context: Context, val settings: Settings, private val unread: (Int) -> Unit, private val available: (Boolean) -> Unit, waiting: List<(Engine) -> Unit> = emptyList()) {
     val labels = Labels(settings.labels)
     /** The chat, while it is there. */
     @Volatile var activity: ChatActivity? = null
@@ -86,7 +86,7 @@ internal class Runtime(private val context: Context, val settings: Settings, pri
     private var loaded: Future<*>? = null
     private var unlock: BroadcastReceiver? = null
     private var engine: Engine? = null
-    private val waiting = ArrayList<(Engine) -> Unit>()
+    private val waiting = ArrayList(waiting)
     private var stopped = false
     @Volatile private var toldUnreachable = false
 
@@ -124,12 +124,15 @@ internal class Runtime(private val context: Context, val settings: Settings, pri
 
     private fun forgetUnlock() { unlock?.let { unlock = null; context.unregisterReceiver(it) } }
 
-    fun stop() {
+    /** Answers what still waits for an engine: that is for the runtime after this one. */
+    fun stop(): List<(Engine) -> Unit> {
         engine?.stop()
         stopped = true
+        for (s in shelves) s.finish()
         foreground.stop()
         forgetUnlock()
         activity?.finish()
+        return waiting
     }
 
     /** Now, or when there is an engine. Never throws. */
@@ -146,7 +149,7 @@ internal class Runtime(private val context: Context, val settings: Settings, pri
         val files = loaded ?: return null
         files.get()
         val (state, answer, chat, secrets) = shelves
-        val http = Http(settings.endpoint, settings.apiKey, network, scheduler) { e -> if (!toldUnreachable) { toldUnreachable = true; Log.w(ZipLoggerChat.TAG, "ZipLogger cannot be reached (${e.javaClass.simpleName})" + if (e.message?.contains("CLEARTEXT", true) == true) ": this app does not allow http to that address" else "") } }
+        val http = Http(settings.endpoint, settings.apiKey, network, scheduler, agent = agent()) { e -> if (!toldUnreachable) { toldUnreachable = true; Log.w(ZipLoggerChat.TAG, "ZipLogger cannot be reached (${e.javaClass.simpleName})" + if (e.message?.contains("CLEARTEXT", true) == true) ": this app does not allow http to that address" else "") } }
         val e = Engine(
             Setup(settings.apiKey, settings.endpoint, settings.appVersion), Shelves(state, answer, chat, secrets), http, scheduler,
             { UUID.randomUUID().toString() }, System::currentTimeMillis, { locale().toLanguageTag() }, { TimeZone.getDefault().id },
@@ -170,6 +173,9 @@ internal class Runtime(private val context: Context, val settings: Settings, pri
         from.startActivity(i)
         return true
     }
+
+    /** What Android says of itself. Browsers say "Mobile" on a phone and nothing on a tablet, and by that the team sees which one it is. */
+    private fun agent() = System.getProperty("http.agent")?.filter { it in ' '..'~' }?.let { if (context.resources.configuration.smallestScreenWidthDp < 600) "$it Mobile" else it }
 
     private fun locale() = context.resources.configuration.locales.let { if (it.isEmpty) Locale.getDefault() else it[0] }
 

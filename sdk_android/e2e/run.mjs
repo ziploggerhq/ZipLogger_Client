@@ -70,8 +70,8 @@ const icon = (extras = '') => shell(`am start -W -a android.intent.action.MAIN -
 const app = (extras = '') => (shell(`pidof ${APP} || true`).trim() ? shell(`am start -W -n ${APP}/.MainActivity ${extras}`) : icon(extras))
 const open = async (extras = '') => { app(`--es open 1 ${extras}`); await until('the chat', box) }
 const stop = () => shell(`am force-stop ${APP}`)
-const setting = { dark: (on) => shell(`cmd uimode night ${on ? 'yes' : 'no'}`), turned: (on) => shell(`settings put system accelerometer_rotation 0; settings put system user_rotation ${on ? 1 : 0}`), font: (n) => shell(`settings put system font_scale ${n}`), language: (l) => shell(`cmd locale set-app-locales ${APP} --user 0 --locales ${l || '""'}`) }
-const normal = () => { setting.dark(false); setting.turned(false); setting.font('1.0'); setting.language('') }
+const setting = { dark: (on) => shell(`cmd uimode night ${on ? 'yes' : 'no'}`), turned: (on) => shell(`settings put system accelerometer_rotation 0; settings put system user_rotation ${on ? 1 : 0}`), font: (n) => shell(`settings put system font_scale ${n}`), language: (l) => shell(`cmd locale set-app-locales ${APP} --user 0 --locales ${l || '""'}`), density: (n) => shell(`wm density ${n || 'reset'}`) }
+const normal = () => { setting.dark(false); setting.turned(false); setting.font('1.0'); setting.language(''); setting.density() }
 const shot = async (name) => { await sleep(900); mkdirSync(SHOTS, { recursive: true }); writeFileSync(join(SHOTS, `${name}.png`), raw('exec-out', 'screencap', '-p')) }
 const screen = () => { const [, width, height] = /cur=(\d+)x(\d+)/.exec(shell('dumpsys window displays')); return { width: Number(width), height: Number(height) } }
 /** Where the keyboard starts, or null when there is none. */
@@ -97,12 +97,13 @@ const one = (name, fn) => tests.push([name, fn])
 both('write, and read the answer', async (look, l) => {
   await clean(look)
   assert.deepEqual((await test('state')).calls.map((c) => c.path), ['bootstrap'], 'nothing is asked before somebody wrote')
+  assert.match((await test('state')).calls[0].agent, / Android .* Mobile$/, 'the team sees that it is a phone')
   await open(); await see('Hi! How can we help?'); await see('Acme Support'); await see('We answer within a day')
   const kinds = nodes().map((n) => n.kind)
   assert.equal(kinds.includes('android.webkit.WebView'), look === 'WEB')
   await say('Where is my invoice?')
   await test('answer', { text: 'It is on its way: https://acme.example/invoices.', name: 'Noa' })
-  await see('It is on its way'); await until('Noa', () => nodes().some((n) => n.text.startsWith('Noa · ')))
+  await see('It is on its way'); await until('Noa', () => nodes().some((n) => n.text.replace(/[\u2068\u2069]/g, '').startsWith('Noa · ')))
   await until('read', async () => (await test('state')).conversations[0].seen === 2)
   await shot(`${l}-light`)
   shell('input keyevent BACK'); if (box()) shell('input keyevent BACK')
@@ -298,6 +299,29 @@ both('a link that is held opens nothing', async (look) => {
   await until('the address in the box', () => box()?.text === 'https://acme.example/help')
 })
 
+one('web: lying down, what is beside the page ends its header where the page does', async () => {
+  await clean('WEB'); await open(); await say('Hello'); await tap('Close'); setting.turned(true)
+  /** Compares the colours left and right of where the page begins. A line of the page's own is no difference. */
+  const beside = async (what, from, to) => {
+    await sleep(2500)
+    const page = read().nodes.map(placed).find((n) => n.kind === 'android.webkit.WebView'); assert.ok(page.x0 > 20, 'there is something beside the page')
+    const high = page.y1 - page.y0; assert.ok(high > from && high <= to, `${what}: the page is ${high} high`)
+    const picture = raw('exec-out', 'screencap'); const across = picture.readUInt32LE(0)
+    const other = []
+    for (let y = page.y0; y < page.y1; y++) if ([0, 1, 2].some((i) => Math.abs(picture[16 + 4 * (y * across + page.x0 - 4) + i] - picture[16 + 4 * (y * across + page.x0 + 4) + i]) > 24)) other.push(y)
+    assert.ok(other.length <= 8, `${what}: not the same from ${other[0]} to ${other.at(-1)}`)
+  }
+  for (const font of ['1.0', '2.0']) {
+    setting.font(font); await open(); await see('Hello'); await beside(`the thread, ${font}`, 240 * 2.625, 9999); await shot(`web-beside-${font}`)
+    await tap('Conversations'); await see('New conversation'); await beside(`the list, ${font}`, 240 * 2.625, 9999)
+    const row = nodes().find((n) => n.text.startsWith('Hello')); shell(`input tap ${row.x} ${row.y}`); await until('the thread', box)
+    // Everything larger, so that the page is low: 640 is 4 for each of its pixels.
+    setting.density(640); await until('the thread', box); await beside(`a low page, ${font}`, 160 * 4, 240 * 4); await shot(`web-beside-low-${font}`)
+    setting.density(); await until('the thread', box); await write('x'); await until('the keyboard', keyboard); await beside(`with the keyboard, ${font}`, 0, 160 * 2.625); await shot(`web-beside-keyboard-${font}`)
+    shell('input keyevent BACK'); await tap('Close')
+  }
+})
+
 one('switching the look keeps the thread and the draft', async () => {
   await clean('NATIVE'); await open(); await say('Same words'); await write('unfinished'); await sleep(500); shell('input keyevent BACK'); await tap('Close')
   for (const look of ['WEB', 'NATIVE']) {
@@ -329,6 +353,11 @@ one('a device is registered with the secret, and taken off at signing out', asyn
   app('--es push none'); await until('no device', async () => (await test('state')).devices.length === 0)
 })
 
+one('before somebody writes there is the bootstrap, and the push token when the app gives one, and nothing else', async () => {
+  await clean('NATIVE'); app('--es push fcm:token_1'); await until('the device', async () => (await test('state')).devices.length === 1); await sleep(5000)
+  assert.deepEqual((await test('state')).calls.map((c) => c.path), ['bootstrap', 'push/subscriptions'])
+})
+
 one('signed out without a connection: taken off when there is one again, and nobody touches the app', async () => {
   await clean('NATIVE'); app(`--es user dana --es hash ${sign('dana')}`); app('--es push fcm:token_1'); await open(); await say('Hello'); await tap('Close')
   await until('the device', async () => (await test('state')).devices[0]?.userId === 'dana')
@@ -336,6 +365,20 @@ one('signed out without a connection: taken off when there is one again, and nob
   assert.equal((await test('state')).devices[0].userId, 'dana'); assert.ok(front().includes(APP))
   await test('set', { mode: 'ok' })
   await until('nobody', async () => { const { devices: [d], calls } = await test('state'); return calls.some((c) => c.path === 'push/unsubscribe') && d?.userId === null && d.chatToken === null }, 45_000)
+})
+
+one('started again with other values while a write waits for its next try: it is not lost', async () => {
+  await clean('NATIVE'); await until('bootstrap', async () => (await test('state')).calls.length > 0)
+  // Android writes a file beside the old one first. A folder with its name stands in the way of that.
+  const folder = shell(`su 0 sh -c 'ls -d /data/data/${APP}/no_backup/ziplogger-chat/*'`).trim()
+  shell(`su 0 mkdir ${folder}/secrets.new`)
+  const signed = async () => (await test('state')).calls.findLast((c) => c.path === 'bootstrap').body.userHash === sign('dana')
+  app(`--es user dana --es hash ${sign('dana')}`); await until('the signature', signed)
+  await sleep(6000)                 // tried again after 5 seconds, and then not for 10
+  shell(`su 0 rmdir ${folder}/secrets.new; am start -W -n ${APP}/.MainActivity --es look WEB`)
+  await see('Look: WEB'); await sleep(1500)
+  assert.ok(await signed(), 'the second start does not know the signature')
+  stop(); app(); await sleep(1500); assert.ok(await signed(), 'the next process does not know the signature')
 })
 
 one('a null from Java is ignored', async () => {

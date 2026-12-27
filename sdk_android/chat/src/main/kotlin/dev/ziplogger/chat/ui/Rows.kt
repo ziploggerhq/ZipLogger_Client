@@ -36,7 +36,7 @@ internal fun rowsOf(messages: List<Message>, more: Boolean, greeting: String?, t
         if (at != null && at.day != last?.day) rows.add(Row(Kind.DAY, "d${at.day}", at.day))
         if (before == null || before.mine != m.mine || before.name != m.name || (at != null && last != null && at.ms - last.ms > 600_000)) {
             val who = if (m.mine) labels["you"] else m.name?.ifEmpty { null } ?: teamName?.ifEmpty { null } ?: labels["team"]
-            rows.add(Row(Kind.BY, "b${m.id}", listOfNotNull(who, at?.time).joinToString(" · "), m.mine))
+            rows.add(Row(Kind.BY, "b${m.id}", listOfNotNull(who, at?.time).joinToString(" · ") { "\u2068$it\u2069" }, m.mine))
         }
         rows.add(Row(if (m.mine) Kind.MINE else Kind.THEIRS, "m${m.id}", m.text, m.mine, m.state != null, m.id))
         if (m.state == Sending.FAILED) rows.add(Row(Kind.FAILED, "f${m.id}", labels["notSent"], true, id = m.id))

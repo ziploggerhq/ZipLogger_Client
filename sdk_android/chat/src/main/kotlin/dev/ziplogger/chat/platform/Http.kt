@@ -33,6 +33,7 @@ internal class Http(
     private val executor: Executor,
     private val scheduler: Scheduler,
     private val timeoutMs: Int = 20_000,
+    private val agent: String? = null,
     private val unreachable: (Exception) -> Unit = {},
 ) : Transport {
     override fun post(path: String, body: JSONObject, done: (Answer) -> Unit) {
@@ -76,6 +77,7 @@ internal class Http(
                 c.setRequestProperty("Content-Type", "application/json")
                 c.setRequestProperty("Accept", "application/json")
                 c.setRequestProperty("X-Api-Key", apiKey)
+                if (agent != null) c.setRequestProperty("User-Agent", agent)
                 c.outputStream.use { it.write(bytes) }
                 val status = c.responseCode
                 val wait = (c.getHeaderField("Retry-After")?.trim()?.toLongOrNull() ?: 0).coerceIn(0, 3600) * 1000

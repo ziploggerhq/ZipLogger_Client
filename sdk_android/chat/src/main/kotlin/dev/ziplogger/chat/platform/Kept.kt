@@ -45,8 +45,8 @@ internal class FilePlace(private val file: () -> File) : Place {
 
 /**
  * A document in a file of the app. It is read once, off the main thread, and written behind the caller's back in the order of the
- * calls; of several writes that wait, only the last one is done, and one that fails is tried again. `disk` is the thread for
- * the files, `main` the one of the callers.
+ * calls; of several writes that wait, only the last one is done, and one that fails is tried again: with the next write, and
+ * after a while. `disk` is the thread for the files, `main` the one of the callers.
  *
  * A sealed document that cannot be read now is tried again for half a minute, and never written over before it was read. When it
  * cannot be read at all, this process goes on with what it is told, and the next one tries again.
@@ -54,7 +54,8 @@ internal class FilePlace(private val file: () -> File) : Place {
 internal class Kept(private val place: Place, private val seal: Seal?, private val disk: Executor, private val main: Scheduler, private val failed: (Throwable) -> Unit) : Shelf {
     @Volatile private var value: JSONObject? = null
     private val waiting = AtomicReference<String?>()
-    private var writeFailures = 0           // on the disk thread, as the two below
+    private var writeFailures = 0           // on the disk thread, as the three below
+    private var retry: (() -> Unit)? = null // takes back the one that waits for its time
     private var readFailures = 0
     private var keyIsUseless = true         // each time it could not be read, that was why
     @Volatile override var settled = true
@@ -110,7 +111,21 @@ internal class Kept(private val place: Place, private val seal: Seal?, private v
         if (settled) put(value)
     }
 
-    private fun put(value: JSONObject) { if (!untouchable && waiting.getAndSet(value.toString()) == null) disk.execute(::save) }
+    // Tried now also when an earlier one waits for its next try: whoever asks `stored` after this is told about this one.
+    private fun put(value: JSONObject) { if (!untouchable) { waiting.set(value.toString()); disk.execute(::save) } }
+
+    /** The last chance of a write that failed, or that waits until the file can be read, before somebody else reads the file. */
+    fun finish() {
+        val unread = if (settled) null else value
+        disk.execute { if (unread != null) addTo(unread); save() }
+    }
+
+    private fun addTo(written: JSONObject) {
+        val found = try { fromPlace() } catch (_: Exception) { return } // still not: the file stays as it is
+        val all = JSONObject(written.toString())
+        if (found != null) for (k in found.keys()) if (!all.has(k)) all.put(k, found.get(k))
+        waiting.set(all.toString())
+    }
 
     // Behind the writes that wait on the same thread.
     override fun stored(done: () -> Unit) { disk.execute { main.later(0, done) } }
@@ -120,10 +135,12 @@ internal class Kept(private val place: Place, private val seal: Seal?, private v
         try {
             place.write(if (seal != null) seal.close(text) else text.toByteArray())
             writeFailures = 0
+            retry?.invoke()
+            retry = null
         } catch (e: Exception) {
-            if (writeFailures++ == 0) failed(e)
-            // Unless there is something newer, which is on its way already.
-            if (waiting.compareAndSet(null, text)) main.later(backoffMs(writeFailures)) { disk.execute(::save) }
+            if (writeFailures == 0) failed(e)
+            waiting.compareAndSet(null, text)       // unless there is something newer
+            if (retry == null) retry = main.later(backoffMs(++writeFailures)) { disk.execute { retry = null; save() } }
         }
     }
 
