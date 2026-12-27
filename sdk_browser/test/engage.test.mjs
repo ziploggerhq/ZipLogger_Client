@@ -20,6 +20,8 @@ test('no file has a lookbehind: Safari before 16.4 refuses the whole file, and t
   const files = readdirSync(root, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.js') && !f.includes('node_modules/'))
   assert.ok(files.includes('engage/rules.js'))
   for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8'), /\(\?<[=!]/, f)
+  // And before 15.4 it has neither of these.
+  for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8'), /\.(at\(-|findLast)/, f)
 })
 
 test('what stands before *these* and _these_ stays', () => {
@@ -339,6 +341,29 @@ test('both sides write at once: an answer saved just before the visitor\'s messa
   assert.equal(x.env.arrived, 'c1')
   await x.c.look()
   assert.deepEqual(x.c.messages().map((m) => m.n), [1, 2, 3])
+})
+
+test('a message whose answer is late is shown once when the thread has it, and not sent again', async () => {
+  const there = []
+  let id, lose
+  const x = chat((path, b) => {
+    if (path === 'conversations') return ok({ conversations: [row(id)] })
+    if (path === 'thread') return ok({ conversation: row(id), messages: there.filter((m) => m.n > (b.after || 0)), more: false })
+    id = b.conversation
+    there.push({ n: there.length + 1, id: b.id, from: 'visitor', text: b.message })
+    return b.message === 'two' ? new Promise((r) => { lose = () => r({ ok: false, status: 0 }) }) : ok({ conversation: row(id), message: there.at(-1) })
+  })
+  const shown = () => x.c.messages().map((m) => [m.text, m.state])
+  void x.c.send('one'); void x.c.send('two'); await x.settle()
+  assert.deepEqual(shown(), [['one', undefined], ['two', 'sending']])
+  await x.c.look()
+  assert.deepEqual(shown(), [['one', undefined], ['two', undefined]])
+  assert.doesNotMatch(x.session.getItem('zl_eng_chat_tab'), /two/)
+  // Nor does it hold back what is written next.
+  void x.c.send('three')
+  lose(); await x.settle()
+  assert.deepEqual(shown(), [['one', undefined], ['two', undefined], ['three', undefined]])
+  assert.deepEqual(x.calls.filter((c) => c.path === 'messages').map((c) => c.message), ['one', 'two', 'three'])
 })
 
 test('somebody signs in while a request is on its way: looking goes on, and what they had not sent goes out', async () => {

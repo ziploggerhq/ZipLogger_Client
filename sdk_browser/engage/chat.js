@@ -9,7 +9,7 @@ const CSS = `
 .top{display:flex;align-items:center;gap:12px;flex:none;padding-block:14px;padding-inline:14px 54px;background:linear-gradient(135deg,var(--a),var(--a2));color:var(--at)}
 .top div{min-width:0;flex:1}.top b,.top small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top b{font-size:16px;line-height:1.3}.top small{font-size:13px;line-height:1.4}
 .top~.x,.back{color:var(--at);opacity:.9}.top~.x{top:17px;inset-inline-end:12px}.top~.x:hover,.back:hover{background:color-mix(in srgb,var(--at) 20%,transparent)}.top :focus-visible,.top~.x:focus-visible{outline-color:var(--at)}
-.back{flex:none;width:32px;height:32px;margin-inline-end:-6px;padding:0;border:0;border-radius:8px;background:none;font-size:22px;line-height:1}[dir=rtl] .back{scale:-1 1}
+.back{flex:none;width:32px;height:32px;margin-inline-end:-6px;padding:0;border:0;border-radius:8px;background:none;font-size:22px;line-height:1}
 .face{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;overflow:hidden;background:color-mix(in srgb,var(--at) 22%,transparent);font-weight:700;font-size:17px;line-height:1}.face img{width:100%;height:100%;object-fit:cover}
 .log{display:flex;flex-direction:column;gap:4px;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px}.log:focus-visible{outline-offset:-3px}
 .m{max-width:84%;padding:9px 13px;border-radius:min(18px,calc(var(--r)*1.4));background:rgba(127,127,127,.15);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}.m a{color:inherit;text-decoration:underline;text-underline-offset:2px}
@@ -50,6 +50,7 @@ export function showChat(ctx) {
   const name = () => chat().title || chat().teamName || L.chat
   const title = el('b')
   const sub = el('small')
+  // The browser itself turns this sign round where people read from right to left.
   const backButton = el('button', { type: 'button', class: 'back', 'aria-label': L.conversations, onclick: () => { listing = true; draw(); panel.focus() } }, '‹')
   const log = el('div', { class: 'log', role: 'log', 'aria-label': L.conversation, tabindex: 0 })
   const list = el('div', { class: 'list' })
@@ -107,7 +108,7 @@ export function showChat(ctx) {
       if (m.at && (!before?.at || day(before.at) !== day(m.at))) rows.push([`d${day(m.at)}`, () => el('div', { class: 'day', text: day(m.at) })])
       const who = m.from === 'visitor' ? L.you : m.name || chat().teamName || L.team
       if (!before || before.from !== m.from || before.name !== m.name || new Date(m.at) - new Date(before.at) > 600_000)
-        rows.push([`b${m.id}`, () => el('div', { class: m.from === 'visitor' ? 'by me' : 'by', text: [who, m.at && time(m.at, { hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(' · ') })])
+        rows.push([`b${m.id}`, () => el('div', { class: m.from === 'visitor' ? 'by me' : 'by' }, el('bdi', { text: who }), m.at && ' · ', m.at && el('bdi', { text: time(m.at, { hour: 'numeric', minute: '2-digit' }) }))])
       rows.push([`m${m.id}${m.state || ''}`, () => el('div', { class: `m${m.from === 'visitor' ? ' me' : ''}${m.state ? ' wait' : ''}`, dir: 'auto' }, text(m.text))])
       if (m.state === 'failed') rows.push([`f${m.id}`, () => el('div', { class: 'fail', role: 'alert' }, el('span', { class: 'err', style: 'margin:0', text: L.notSent }), el('button', { type: 'button', text: L.retry, onclick: () => store.again(m.id) }))])
       before = m

@@ -331,7 +331,8 @@ class Engage {
       case 'scroll': return this.depth >= t.scrollPercent ? page : null
       case 'identified': return this.client.identity.userId ? page : null
       case 'event': {
-        const e = this.events.findLast((x) => Date.now() - x.at < RECENT_EVENT_MS && eventMatches(t, x.name, x.properties))
+        // The newest one. Not findLast: Safari before 15.4 has none.
+        const e = [...this.events].reverse().find((x) => Date.now() - x.at < RECENT_EVENT_MS && eventMatches(t, x.name, x.properties))
         return e ? `e${e.n}` : null
       }
       case 'attribute': {
