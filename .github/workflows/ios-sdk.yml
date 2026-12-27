@@ -29,8 +29,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Temporary: the tests' own answers to a simulator that hangs.
+  freeze:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for t in testTempNoPicture; do
+            LOOK=native ONLY=NativeUITests/$t OUT="$RUNNER_TEMP/ios-sdk/$t" bash sdk_ios/e2e/run.sh || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: freeze
+          path: |
+            ${{ runner.temp }}/ios-sdk/*/shots
+            ${{ runner.temp }}/ios-sdk/*/*.log
+          if-no-files-found: ignore
+          retention-days: 3
   # One job, because Macs are scarce: whoever gets one does everything.
   test:
+    if: false
     runs-on: macos-26
     timeout-minutes: 90
     steps:
