@@ -61,6 +61,10 @@ package enum ChatText {
         return nil
     }
 
+    /// A line of the app itself, such as a name and a time, that runs the way the app does. Its parts are kept apart (U+2068), and then no
+    /// letter is left to tell the direction: a label takes such a line for one from the left, also in a Hebrew app.
+    package static func line(_ text: String, rightToLeft: Bool) -> String { rightToLeft ? "\u{200F}" + text : text }
+
     /// At most 5,000 characters as ZipLogger counts them (UTF-16), and never half a character.
     package static func cut(_ text: String, to length: Int = longest) -> String {
         guard text.utf16.count > length else { return text }

@@ -1,3 +1,4 @@
+import CoreText
 import XCTest
 @testable import ZipLoggerChatCore
 
@@ -30,6 +31,21 @@ import XCTest
         XCTAssertEqual(ChatText.rightToLeft("12: مرحبا"), true)
         XCTAssertEqual(ChatText.rightToLeft("Hello שלום"), false)
         XCTAssertNil(ChatText.rightToLeft("123 😀!"))
+    }
+
+    /// Where the parts are drawn, and not only which characters there are.
+    func testANameAndATimeRunTheWayTheAppDoes() async {
+        func drawn(_ text: String, _ part: String) -> CGFloat {
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text))
+            let at = (text as NSString).range(of: part)
+            return (CTLineGetOffsetForStringIndex(line, at.location, nil) + CTLineGetOffsetForStringIndex(line, at.location + at.length, nil)) / 2
+        }
+        for name in ["אתם", "Noa"] {
+            let line = "\u{2068}\(name)\u{2069} · \u{2068}7:44\u{2069}"
+            let hebrew = ChatText.line(line, rightToLeft: true), english = ChatText.line(line, rightToLeft: false)
+            XCTAssertGreaterThan(drawn(hebrew, name), drawn(hebrew, "7:44"), "in a Hebrew app the name comes first from the right: \(name)")
+            XCTAssertLessThan(drawn(english, name), drawn(english, "7:44"), "in an English app the name comes first from the left: \(name)")
+        }
     }
 
     func testLengthsAreCountedAsZipLoggerCountsThem() async {

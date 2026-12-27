@@ -264,7 +264,8 @@ import ZipLoggerChatCore
             return cell
         case .by(let text, let mine):
             let cell = table.dequeueReusableCell(withIdentifier: LineCell.name, for: path)
-            (cell as? LineCell)?.show(text, mine ? .trailing : .leading, look)
+            let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+            (cell as? LineCell)?.show(ChatText.line(text, rightToLeft: rightToLeft), mine ? .trailing : .leading, look)
             return cell
         case .failed(let id):
             let cell = table.dequeueReusableCell(withIdentifier: FailedCell.name, for: path)
