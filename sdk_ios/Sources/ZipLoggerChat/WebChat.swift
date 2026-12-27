@@ -26,7 +26,7 @@ import ZipLoggerChatCore
         c.dataDetectorTypes = []
         c.allowsAirPlayForMediaPlayback = false
         c.userContentController.add(mailbox, name: "ziplogger")
-        page = WKWebView(frame: .zero, configuration: c)
+        page = Page(frame: .zero, configuration: c)
         super.init(nibName: nil, bundle: nil)
         page.navigationDelegate = self
         page.uiDelegate = self
@@ -103,8 +103,13 @@ import ZipLoggerChatCore
     private static var language: String? { Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first }
 
     func refresh() { bridge?.update(rightToLeft: rightToLeft, language: Self.language) }
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        if isViewLoaded, traitCollection.looksOther(than: previous) { restyle() }
+    }
+
     /// Light and dark the page follows by itself. The text it measures when it is told something, and WebKit has the new size a moment later.
-    func restyle() {
+    private func restyle() {
         DispatchQueue.main.async { [weak self] in
             self?.bridge?.forget()
             self?.refresh()
@@ -135,6 +140,11 @@ import ZipLoggerChatCore
         ended += 1
         if ended > 3 { broken() } else { load() }
     }
+}
+
+/// Without the bar of arrows above the keyboard: on a phone on its side it takes the room of the box to write in.
+@MainActor private final class Page: WKWebView {
+    override var inputAccessoryView: UIView? { nil }
 }
 
 /// The web view keeps its message handlers alive: this small one, and not the screen.

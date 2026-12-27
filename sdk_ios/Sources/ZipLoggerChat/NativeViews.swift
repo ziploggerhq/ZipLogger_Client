@@ -127,10 +127,16 @@ import ZipLoggerChatCore
     }
 }
 
+/// One that says where its letters are, which since iOS 16 has to be asked for.
+@MainActor private func plainTextView() -> UITextView {
+    if #available(iOS 16, *) { return UITextView(usingTextLayoutManager: false) }
+    return UITextView()
+}
+
 @MainActor final class BubbleCell: UITableViewCell, UITextViewDelegate {
     static let mine = "mine", team = "team"
     private let bubble = UIView()
-    private let words = UITextView()
+    private let words = plainTextView()
     private var followed: TimeInterval = -1
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -144,9 +150,6 @@ import ZipLoggerChatCore
         words.textContainer.lineFragmentPadding = 0
         words.dataDetectorTypes = []
         words.delegate = self
-        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
-        tap.delegate = self
-        words.addGestureRecognizer(tap)
         words.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         bubble.layer.cornerCurve = .continuous
         for v in [bubble, words] { v.translatesAutoresizingMaskIntoConstraints = false }
@@ -201,19 +204,19 @@ import ZipLoggerChatCore
         return false
     }
 
-    // A text view only takes a slow tap for one on a link. This one takes every tap; the text view's own stays for VoiceOver.
-    @objc private func tapped(_ tap: UITapGestureRecognizer) {
-        let point = tap.location(in: words)
+    /// A tap somewhere in this row: on a link it opens it.
+    func tapped(_ tap: UITapGestureRecognizer) {
+        let point = tap.location(in: words), layout = words.layoutManager
         var url: URL?
-        words.attributedText.enumerateAttribute(.link, in: NSRange(location: 0, length: words.attributedText.length)) { value, range, stop in
-            guard let link = value as? URL, let from = words.position(from: words.beginningOfDocument, offset: range.location),
-                  let to = words.position(from: from, offset: range.length), let there = words.textRange(from: from, to: to) else { return }
-            if words.selectionRects(for: there).contains(where: { $0.rect.insetBy(dx: -4, dy: -6).contains(point) }) { url = link; stop.pointee = true }
+        words.textStorage.enumerateAttribute(.link, in: NSRange(location: 0, length: words.textStorage.length)) { value, range, stop in
+            guard let link = value as? URL else { return }
+            layout.enumerateEnclosingRects(forGlyphRange: layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil), withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: words.textContainer) { rect, end in
+                if rect.insetBy(dx: -4, dy: -6).contains(point) { url = link; end.pointee = true }
+            }
+            if url != nil { stop.pointee = true }
         }
         if let url { follow(url) }
     }
-
-    override func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { gestureRecognizer.view === words }
 
     /// One tap can come both ways.
     private func follow(_ url: URL) {
@@ -408,8 +411,6 @@ import ZipLoggerChatCore
         line.translatesAutoresizingMaskIntoConstraints = false
         addSubview(line)
 
-        field.font = .preferredFont(forTextStyle: .body)
-        field.adjustsFontForContentSizeCategory = true
         field.textContainerInset = UIEdgeInsets(top: 11, left: 10, bottom: 11, right: 10)
         field.isScrollEnabled = false
         field.layer.borderWidth = 1
@@ -507,7 +508,7 @@ import ZipLoggerChatCore
         emailField.textColor = text
         emailField.backgroundColor = back
         problem.textColor = UIColor(look.error)
-        // The text size may be another one, and the field hears of it later than this.
+        // The text size may be another one. The field does not follow it by itself: that would be after its height was measured.
         field.font = .preferredFont(forTextStyle: .body)
         hint.font = .preferredFont(forTextStyle: .body)
         width = 0

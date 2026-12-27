@@ -275,9 +275,10 @@ class ChatUITests: XCTestCase {
         open()
         say("Letters")
         until("the message at the server") { self.sent.count == 1 }
-        let before = text("Letters").frame.height
+        let before = text("Letters").frame.height, box = field.frame.height
         textSize("accessibility-large")
         until("larger letters", 15) { self.text("Letters").frame.height > before * 1.4 }
+        until("a box as high as its line", 5) { self.field.frame.height > box * 1.15 }
         shot("text-grown")
     }
 
@@ -381,6 +382,7 @@ class ChatUITests: XCTestCase {
         see("https://example.com/help")
         let link = app.links.firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 10))
+        print("the link is at \(link.frame), the message at \(text("https://example.com/help").frame)")
         link.tap()
         let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
         XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20))

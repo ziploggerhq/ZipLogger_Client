@@ -3,7 +3,7 @@ import UIKit
 import ZipLoggerChatCore
 
 /// The "native" look: UIKit's own controls. What is in it, and in which order, is decided by the core (ThreadRows, Header).
-@MainActor final class NativeChat: UIViewController, ChatScreen, UITableViewDelegate {
+@MainActor final class NativeChat: UIViewController, ChatScreen, UITableViewDelegate, UIGestureRecognizerDelegate {
     private let engine: Engine
     private let close: () -> Void
     private var look: Look
@@ -60,6 +60,10 @@ import ZipLoggerChatCore
         thread.separatorStyle = .none
         thread.allowsSelection = false
         thread.keyboardDismissMode = .interactive
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        thread.addGestureRecognizer(tap)
         thread.contentInset = UIEdgeInsets(top: 12, left: 0, bottom: 12, right: 0)
         thread.accessibilityIdentifier = "zl-thread"
         thread.register(BubbleCell.self, forCellReuseIdentifier: BubbleCell.mine)
@@ -124,7 +128,12 @@ import ZipLoggerChatCore
 
     // ---- drawn again ------------------------------------------------------------------------------------------------------
 
-    func restyle() {
+    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
+        super.traitCollectionDidChange(previous)
+        if isViewLoaded, traitCollection.looksOther(than: previous) { restyle() }
+    }
+
+    private func restyle() {
         paint()
         for data in [threadData, listData] {
             var all = data.snapshot()
@@ -289,6 +298,14 @@ import ZipLoggerChatCore
         engine.talk?.open(id)          // and that draws
         UIAccessibility.post(notification: .screenChanged, argument: header.title)
     }
+
+    // A text view takes only a slow tap for one on a link. This one is on the whole thread and takes every tap.
+    @objc private func tapped(_ tap: UITapGestureRecognizer) {
+        guard let path = thread.indexPathForRow(at: tap.location(in: thread)), let cell = thread.cellForRow(at: path) as? BubbleCell else { return }
+        cell.tapped(tap)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { gestureRecognizer is UITapGestureRecognizer }
 
     private func showList() {
         view.endEditing(true)

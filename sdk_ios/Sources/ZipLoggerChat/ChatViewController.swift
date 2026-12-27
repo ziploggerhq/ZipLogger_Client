@@ -6,8 +6,6 @@ import ZipLoggerChatCore
 @MainActor protocol ChatScreen: UIViewController {
     /// Something the engine says is different.
     func refresh()
-    /// Light or dark mode, or the text size, changed.
-    func restyle()
     /// A conversation was opened from outside: leave the list.
     func showThread()
     func announce(_ answers: [Message], in conversation: String)
@@ -89,9 +87,8 @@ import ZipLoggerChatCore
 
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
-        guard isViewLoaded, previous?.userInterfaceStyle != traitCollection.userInterfaceStyle || previous?.preferredContentSizeCategory != traitCollection.preferredContentSizeCategory else { return }
-        paint()
-        screen?.restyle()
+        // The screen inside hears of it after this, and draws itself again then: here it would still see what was before.
+        if isViewLoaded, traitCollection.looksOther(than: previous) { paint() }
     }
 
     func leave(animated: Bool) {
@@ -157,6 +154,13 @@ extension UIColor {
 }
 
 /// Links open outside the app, and only http and https ones.
+extension UITraitCollection {
+    /// Light or dark mode, or the text size, is another one.
+    func looksOther(than previous: UITraitCollection?) -> Bool {
+        previous?.userInterfaceStyle != userInterfaceStyle || previous?.preferredContentSizeCategory != preferredContentSizeCategory
+    }
+}
+
 @MainActor func openOutside(_ url: URL) {
     guard let link = ChatText.link(url.absoluteString) else { return }
     UIApplication.shared.open(link, options: [:], completionHandler: nil)
