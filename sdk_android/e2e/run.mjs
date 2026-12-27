@@ -62,7 +62,26 @@ const see = (what, ms) => until(`"${what}" on the screen`, () => nodes().find((n
 const notSee = (what, ms) => until(`"${what}" gone from the screen`, () => !nodes().some((n) => named(n, what) || n.text.includes(what)), ms)
 const tap = async (what) => { const n = await until(`"${what}" to press`, () => nodes().find((x) => named(x, what))); shell(`input tap ${n.x} ${n.y}`); return n }
 const box = () => nodes().find((n) => n.kind === 'android.widget.EditText' && !['ziplogger_email', 'e', 'user'].includes(n.id) && n.app === APP)
-const write = async (text) => { const b = await until('the box', box); shell(`input tap ${b.x} ${b.y}`); await sleep(700); shell(`input text ${quote(text.replaceAll(' ', '%s'))}`) }
+const emailBox = () => nodes().find((n) => n.kind === 'android.widget.EditText' && (n.id === 'ziplogger_email' || n.id === 'e'))
+/** The keyboard makes a capital of a sentence's first letter. */
+const start = (s) => s && s[0].toLowerCase() + s.slice(1)
+/**
+ * Keys for the field that has the focus. They go through the keyboard. One that does not answer for 2.5 seconds, as when it has just started
+ * on a busy computer, gets passed by, and writes the same letters later in other places: Android does that to every field, also in an app
+ * without this chat. So it has to be up before, and what stands in the field is looked at after, and never typed again.
+ */
+async function type(text, field = box) {
+  await until('the keyboard, before anything is typed', keyboard)
+  const want = ((await until('the field to type in', field)).text) + text
+  const since = shell("date '+%m-%d %H:%M:%S.000'").trim()
+  shell(`input text ${quote(text.replaceAll(' ', '%s'))}`)
+  let got
+  try { await until('what was typed', () => start(got = field()?.text) === start(want), 15_000) } catch {
+    const slow = shell(`logcat -d -T '${since}' -s InputMethodManager:W`).split('\n').filter((x) => x.includes('Timeout waiting for IME'))
+    throw new Error(`The typing went wrong, before anything was sent: the field has ${JSON.stringify(got)}, and not ${JSON.stringify(want)}.\n${slow.length ? `The keyboard did not answer in time, which scrambles any field:\n${slow.slice(-3).join('\n')}` : 'Android did not say that the keyboard was late, so it may be the chat: look for what else changes the field.'}`)
+  }
+}
+const write = async (text) => { const b = await until('the box', box); shell(`input tap ${b.x} ${b.y}`); await sleep(700); await type(text) }
 const press = () => tap('Send')
 const say = async (text) => { await write(text); await press(); await until(`"${text}" at the server`, async () => (await sent(text)).length === 1) }
 /** As its icon does: what is open is brought to the front. */
@@ -243,14 +262,14 @@ both('lying down with the keyboard, and the email asked: the box is above it, an
     const top = await until('the keyboard', keyboard); await sleep(700)
     for (const n of [box(), nodes().find((x) => named(x, 'Send'))]) assert.ok(n && n.y0 >= 0 && n.y1 <= top + 2 && n.y1 - n.y0 >= 120, `${what}: the keyboard starts at ${top}, and there is ${JSON.stringify(n)}`)
   }
-  const mail = await until('the email', () => nodes().find((n) => n.id === 'ziplogger_email' || n.id === 'e'))
-  shell(`input tap ${mail.x} ${mail.y}`); await above('in the email'); shell('input text lying'); await shot(`${l}-lying-email`)
+  const mail = await until('the email', emailBox)
+  shell(`input tap ${mail.x} ${mail.y}`); await above('in the email'); await type('lying', emailBox); await shot(`${l}-lying-email`)
   await write('From the sofa'); await above('in the box'); assert.equal(box().text, 'From the sofa'); await shot(`${l}-lying`)
   await press(); await see('Please check this answer.'); await above('with the error'); await shot(`${l}-lying-error`)
   const all = nodes(); const [wrong, address] = ['Please check this answer.', 'lying'].map((x) => all.find((n) => n.text === x))
   assert.ok(wrong?.y1 - wrong?.y0 >= 30 && address?.y1 - address?.y0 >= 60, `what is wrong and the email can both be read: ${JSON.stringify([wrong, address])}`)
   assert.deepEqual(await sent('From the sofa'), [])
-  shell('input text @example.com'); await press()
+  await type('@example.com', emailBox); await press()
   await until('it at the server', async () => (await sent('From the sofa')).length === 1)
   assert.equal((await test('state')).conversations[0].email, 'lying@example.com')
   if (keyboard()) shell('input keyevent BACK')
@@ -276,10 +295,10 @@ both('earlier messages come in above, and 2,000 of them scroll', async (look) =>
 
 both('the email is asked once, and has to be one', async (look) => {
   await clean(look, { chat: { askEmail: true } }); await open()
-  const mail = await until('the field', () => nodes().find((n) => n.kind === 'android.widget.EditText' && (n.id === 'ziplogger_email' || n.id === 'e')))
-  shell(`input tap ${mail.x} ${mail.y}`); await sleep(700); shell('input text nonsense')
+  const mail = await until('the field', emailBox)
+  shell(`input tap ${mail.x} ${mail.y}`); await sleep(700); await type('nonsense', emailBox)
   await write('Hi'); await press(); await see('Please check this answer.')
-  const again = nodes().find((n) => n.text === 'nonsense'); shell(`input tap ${again.x1 - 20} ${again.y}`); await sleep(500); shell('input text @example.com'); await press()
+  const again = nodes().find((n) => n.text === 'nonsense'); shell(`input tap ${again.x1 - 20} ${again.y}`); await sleep(500); await type('@example.com', emailBox); await press()
   await until('it at the server', async () => (await sent('Hi')).length === 1)
   assert.equal((await test('state')).conversations[0].email, 'nonsense@example.com'); await notSee('nonsense@')
 })
