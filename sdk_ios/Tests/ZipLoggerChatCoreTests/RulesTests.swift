@@ -185,6 +185,10 @@ import XCTest
         bridge.update(rightToLeft: true, language: "he-IL")
         say(#"{"type":"draft","text":"Hello there"}"#)
         XCTAssertEqual(scripts.count, 1)
+        // The text size is not in the state, and only the page can measure it: the same again.
+        bridge.forget(); bridge.update(rightToLeft: true, language: "he-IL")
+        XCTAssertEqual(scripts.count, 2)
+        XCTAssertTrue(scripts.removeLast().contains("Hello there"))
         XCTAssertEqual(x.engine.talk?.draft, "Hello there")
         say(#"{"type":"send","text":"Hello there"}"#)
         XCTAssertEqual(scripts.count, 2)

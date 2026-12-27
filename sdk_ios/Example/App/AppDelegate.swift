@@ -6,6 +6,7 @@ import ZipLoggerChat
 /// The key and the address come from the environment (Scheme → Run → Arguments), so that no key is written in here.
 @main final class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     var window: UIWindow?
+    private var before: UIViewController?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let environment = ProcessInfo.processInfo.environment
@@ -27,6 +28,16 @@ import ZipLoggerChat
         window.makeKeyAndVisible()
         self.window = window
         return true
+    }
+
+    /// For the tests: an app that shows another root when it comes back, as many do with a login screen, and dismisses nothing.
+    func applicationWillEnterForeground(_ application: UIApplication) {
+        guard ProcessInfo.processInfo.environment["ZL_OTHER_ROOT"] == "1", let window else { return }
+        let next = UINavigationController(rootViewController: HomeViewController())
+        before = window.rootViewController          // still used somewhere, so it is not freed
+        window.rootViewController = next
+        // What UIKit can leave of the sheet that was over the old one.
+        if next.view.window != nil { for left in window.subviews where !next.view.isDescendant(of: left) { left.removeFromSuperview() } }
     }
 
     /// For the tests: as if the app was just installed.

@@ -7,12 +7,11 @@ import FoundationNetworking
 /// The engine with real requests, real time and a real file, against sdk_ios/e2e/server.mjs. Without ZL_LIVE=1 they are skipped.
 @MainActor final class LiveTests: XCTestCase {
     private let base = "http://127.0.0.1:15960", odd = "http://127.0.0.1:15961"
-    private var folder = FileManager.default.temporaryDirectory
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("zl-\(UUID().uuidString)")
     private var warnings: [String] = []
 
     override func setUp() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["ZL_LIVE"] == "1", "needs node sdk_ios/e2e/server.mjs and ZL_LIVE=1")
-        folder = FileManager.default.temporaryDirectory.appendingPathComponent("zl-\(UUID().uuidString)")
         await test("reset")
     }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: folder) }
@@ -46,7 +45,7 @@ import FoundationNetworking
     func testAConversationFromTheFirstMessageToTheBadge() async {
         let vault = FakeKeeper(), e = app(vault)
         var told: [String] = []
-        e.onAnswer = { told.append($0.id) }
+        e.onAnswer = { id, _ in told.append(id) }
         await until("the chat") { e.isAvailable }
         XCTAssertEqual(e.chat?.title, "Acme Support")
         e.setPushToken("aabbcc")

@@ -42,8 +42,8 @@ import Foundation
     package var onChange: () -> Void = {}
     package var onUnread: (Int) -> Void = { _ in }
     package var onAvailable: (Bool) -> Void = { _ in }
-    /// The team answered. Told once for each look at ZipLogger that found something.
-    package var onAnswer: (Conversation) -> Void = { _ in }
+    /// The team answered in the conversation that is read. Told once for each look at ZipLogger that found something.
+    package var onAnswer: (_ conversation: String, _ answers: [Message]) -> Void = { _, _ in }
 
     package init(service: Service, memory: Memory, clock: Clock, device: Device, labels: Labels, awake: Bool, warn: @escaping (String) -> Void) {
         (self.service, self.memory, self.clock, self.device, self.labels, self.awake, self.warn) = (service, memory, clock, device, labels, awake, warn)
@@ -63,7 +63,7 @@ import Foundation
         talk = nil
         push.stop()
         service.close()
-        (onChange, onUnread, onAvailable, onAnswer) = ({}, { _ in }, { _ in }, { _ in })
+        (onChange, onUnread, onAvailable, onAnswer) = ({}, { _ in }, { _ in }, { _, _ in })
     }
 
     package var isAvailable: Bool { chat != nil }
@@ -195,7 +195,7 @@ import Foundation
         }
         self.talk = talk
         talk.changed = { [weak self] in self?.changed() }
-        talk.arrived = { [weak self] c in self?.onAnswer(c) }
+        talk.came = { [weak self] id, answers in self?.onAnswer(id, answers) }
         talk.secretChanged = { [weak self] in self?.push.sync() }
         if !talk.unsent.isEmpty { talk.flush() }
         talk.soon(0)

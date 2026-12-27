@@ -17,7 +17,7 @@ import ZipLoggerChatCore
 
     /// nil when the page is not in the app: then the native look is shown.
     init?(engine: Engine, close: @escaping () -> Void, broken: @escaping () -> Void) {
-        guard let file = Bundle.module.url(forResource: "chat", withExtension: "html"), let html = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        guard let file = WebChat.file, let html = try? String(contentsOf: file, encoding: .utf8) else { return nil }
         self.html = html
         self.broken = broken
         let c = WKWebViewConfiguration()
@@ -45,6 +45,14 @@ import ZipLoggerChatCore
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { return nil }
+
+    /// Where Bundle.module looks. That one ends the app when the bundle is not there.
+    private static var file: URL? {
+        for place in [Bundle.main.resourceURL, Bundle(for: WebChat.self).resourceURL, Bundle.main.bundleURL] {
+            if let place, let file = Bundle(url: place.appendingPathComponent("ZipLoggerChat_ZipLoggerChat.bundle"))?.url(forResource: "chat", withExtension: "html") { return file }
+        }
+        return nil
+    }
 
     override func loadView() {
         // The page itself keeps clear of the notch and of the keyboard.
@@ -78,12 +86,17 @@ import ZipLoggerChatCore
     private static var language: String? { Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first }
 
     func refresh() { bridge?.update(rightToLeft: rightToLeft, language: Self.language) }
-    /// The page follows both by itself.
-    func restyle() { refresh() }
+    /// Light and dark the page follows by itself. The text it measures when it is told something, and WebKit has the new size a moment later.
+    func restyle() {
+        DispatchQueue.main.async { [weak self] in
+            self?.bridge?.forget()
+            self?.refresh()
+        }
+    }
     /// The page decides once, when it is loaded, whether it begins with the list.
     func showThread() { load() }
     /// The page's log is a live region: VoiceOver reads what is added to it.
-    func announce(_ conversation: Conversation) {}
+    func announce(_ answers: [Message], in conversation: String) {}
 
     // ---- it goes nowhere ------------------------------------------------------------------------------------------------
 

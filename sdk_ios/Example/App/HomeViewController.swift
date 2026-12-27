@@ -6,6 +6,7 @@ final class HomeViewController: UIViewController {
     private let help = UIButton(type: .system)
     private let sign = UIButton(type: .system)
     private let notify = UIButton(type: .system)
+    private let menu = UIButton(type: .system)
     private var user: String? {
         get { UserDefaults.standard.string(forKey: "user") }
         set { UserDefaults.standard.set(newValue, forKey: "user") }
@@ -23,8 +24,11 @@ final class HomeViewController: UIViewController {
         }, for: .touchUpInside)
         sign.addAction(UIAction { [weak self] _ in self?.signInOrOut() }, for: .touchUpInside)
         notify.addAction(UIAction { [weak self] _ in self?.askForNotifications() }, for: .touchUpInside)
+        menu.setTitle("Menu", for: .normal)
+        menu.accessibilityIdentifier = "menu"
+        menu.addAction(UIAction { [weak self] _ in self?.showMenu() }, for: .touchUpInside)
 
-        let all = UIStackView(arrangedSubviews: [help, sign, notify])
+        let all = UIStackView(arrangedSubviews: [help, sign, notify, menu])
         all.axis = .vertical
         all.spacing = 24
         all.translatesAutoresizingMaskIntoConstraints = false
@@ -42,6 +46,12 @@ final class HomeViewController: UIViewController {
         help.setTitle(unread > 0 ? "Help (\(unread))" : "Help", for: .normal)
         help.isEnabled = ZipLoggerChat.shared.isAvailable
         sign.setTitle(user == nil ? "Sign in" : "Sign out", for: .normal)
+    }
+
+    private func showMenu() {
+        present(MenuViewController(), animated: true)
+        // For the tests: the chat is asked for while the menu is still coming.
+        if ProcessInfo.processInfo.environment["ZL_WITH_MENU"] == "1" { ZipLoggerChat.shared.open() }
     }
 
     private func signInOrOut() {
@@ -66,5 +76,23 @@ final class HomeViewController: UIViewController {
             guard allowed else { return }
             DispatchQueue.main.async { UIApplication.shared.registerForRemoteNotifications() }
         }
+    }
+}
+
+/// A sheet of the app's own that closes itself and opens the chat, without waiting for the one before the other.
+final class MenuViewController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        let contact = UIButton(type: .system)
+        contact.setTitle("Contact us", for: .normal)
+        contact.accessibilityIdentifier = "contact"
+        contact.addAction(UIAction { [weak self] _ in
+            self?.dismiss(animated: true)
+            ZipLoggerChat.shared.open()
+        }, for: .touchUpInside)
+        contact.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(contact)
+        NSLayoutConstraint.activate([contact.centerXAnchor.constraint(equalTo: view.centerXAnchor), contact.centerYAnchor.constraint(equalTo: view.centerYAnchor)])
     }
 }

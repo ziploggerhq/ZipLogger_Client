@@ -48,6 +48,9 @@ package enum PageMessage: Equatable {
     /// The page is gone and is being loaded again.
     package func reloading() { (ready, sent) = (false, nil) }
 
+    /// The page is told everything again with the next update. What it measures itself, the text size, is different.
+    package func forget() { sent = nil }
+
     package func received(_ text: String, rightToLeft: Bool, language: String?) {
         guard let message = PageMessage(text) else { return }
         let talk = engine.talk

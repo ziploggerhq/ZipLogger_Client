@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'sha256-dbuuhLGO15+yJgJfxDcjWfh4w1QmE37diudnbSFP/b4='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'sha256-pnsx+qsx4z1IihRrG5G7worupTghgL7ZGYXmhpJ5nsU='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
@@ -402,7 +402,7 @@ const screenCss = (l, size) => `
 .top~.x:hover,.back:hover{background:none}.top~.x:active,.back:active{background:${faint(l.onAccent, 0.2)}}.face{background:${faint(l.onAccent, 0.22)}}
 .top b,.top small,.conv span:first-child{unicode-bidi:plaintext;text-align:-webkit-match-parent;text-align:match-parent}
 .m{max-width:min(84%,640px)}.m:not([dir]),textarea{unicode-bidi:plaintext}.m a{-webkit-touch-callout:none;-webkit-user-drag:none}
-.write textarea,.mail input{min-height:48px;font-size:16px}.write textarea{padding-block:11px}.send{width:48px;height:48px}::placeholder{color:inherit;opacity:.65}
+.write textarea,.mail input{min-height:48px;font-size:${size < 100 ? Math.ceil(1600 / size) : 16}px}.write textarea{padding-block:11px}.send{width:48px;height:48px}::placeholder{color:inherit;opacity:.65}
 .btn{min-height:48px}.fail{align-items:center}.fail button{min-width:48px;min-height:48px}.btn:active,.send:active,.conv:active{opacity:.7}
 .foot{border-top:0;box-shadow:0 -1px 0 var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.start{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.kb .foot,.kb .start{padding-bottom:12px}`
 function restyle(root, css) {

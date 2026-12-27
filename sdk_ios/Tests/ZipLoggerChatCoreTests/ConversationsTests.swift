@@ -58,7 +58,8 @@ import XCTest
         let first = Rig(memory: Memory(file: file, vault: vault, newId: { "anonymous-1" })!) { _, _ in nil }
         first.c.send("bye"); first.c.write("and more")
         // The visitor who has a name now is the same one.
-        XCTAssertEqual(Rig(user: "dana", memory: memory()) { _, _ in nil }.c.messages.map(\.text), ["bye"])
+        let copy = Memory(file: FakeKeeper(file.data), vault: FakeKeeper(vault.data), newId: { "never-used-id" })!
+        XCTAssertEqual(Rig(user: "dana", memory: copy) { _, _ in nil }.c.messages.map(\.text), ["bye"])
         let next = Rig(memory: memory()) { path, b in path == "messages" ? saved(b) : none }
         XCTAssertEqual(next.states, ["bye sending"])
         XCTAssertEqual(next.c.draft, "and more")
@@ -120,6 +121,20 @@ import XCTest
         XCTAssertNil(x.c.secret(make: false)?.earlier)
     }
 
+    func testADraftFromBeforeSigningInIsNotLeftForTheNextPerson() async {
+        let file = FakeKeeper(), vault = FakeKeeper()
+        let memory = { Memory(file: file, vault: vault, newId: { "an-id" })! }
+        let x = Rig(memory: memory()) { _, _ in none }
+        x.c.write("half a sen")
+        x.user = "dana"; x.c.reset()
+        XCTAssertEqual(x.c.draft, "half a sen")
+        // Dana writes nothing and signs out, now or after the app was started again.
+        x.user = nil; x.c.reset()
+        XCTAssertEqual(x.c.draft, "")
+        for next in [nil, "gil"] { XCTAssertEqual(Rig(user: next, memory: memory()) { _, _ in none }.c.draft, "", next ?? "nobody") }
+        XCTAssertEqual(Rig(user: "dana", memory: memory()) { _, _ in none }.c.draft, "half a sen")
+    }
+
     func testHowOftenItLooks() async {
         var status = 200
         let x = Rig { path, b in
@@ -161,6 +176,28 @@ import XCTest
         XCTAssertEqual(x.c.messages.map(\.n), [1, 3, 4])
     }
 
+    /// What VoiceOver reads. The list often knows of an answer first, and then the words of the one before are the last ones here.
+    func testTheWordsOfAnAnswerAreToldWhenTheyAreHereAndOnlyTheNewOnes() async {
+        var unread = 0
+        var messages = [(1, msg(1, "m1", "visitor", "x")), (2, msg(2, "m2", "team", "the one before"))]
+        let x = Rig { path, b in
+            path == "conversations" ? ok(["conversations": .array([row("c1", unread: unread)])])
+                : ok(["conversation": row("c1"), "messages": .array(messages.filter { $0.0 > b["after"]?.whole ?? 0 }.map(\.1)), "more": .bool(false)])
+        }
+        var told: [String] = []
+        x.c.came = { told.append("\($0): \($1.map(\.text).joined(separator: ", "))") }
+        _ = x.c.secret(make: true); x.c.open("c1"); x.time.pass(); x.settle()
+        XCTAssertEqual(x.c.messages.map(\.n), [1, 2])
+        XCTAssertEqual(told, [], "what was there when it was opened is not news")
+        // The list and the thread in one look, and the list says it first.
+        messages += [(3, msg(3, "m3", "team", "new")), (4, msg(4, "m4", "visitor", "from another device")), (5, msg(5, "m5", "team", "and more"))]
+        unread = 2; x.time.now += 31; x.look()
+        XCTAssertEqual(x.arrived, "c1")
+        XCTAssertEqual(told, ["c1: new, and more"])
+        unread = 0; x.look(); x.time.now += 31; x.look()
+        XCTAssertEqual(told.count, 1)
+    }
+
     func testAnAnswerSavedJustBeforeTheVisitorsMessageIsStillFetched() async {
         var messages = [(1, msg(1, "m1", "visitor", "x"))]
         let x = Rig { path, b in
@@ -170,11 +207,15 @@ import XCTest
             messages.append((3, mine))
             return ok(["conversation": row("c1", unread: 1), "message": mine])
         }
+        var told: [Message] = []
+        x.c.came = { told += $1 }
         _ = x.c.secret(make: true); x.c.open("c1"); x.time.pass(); x.settle()
         messages.append((2, msg(2, "m2", "team", "y")))
         x.send("me too")
         XCTAssertEqual(x.arrived, "c1")
+        XCTAssertEqual(told, [])
         x.look()
+        XCTAssertEqual(told.map(\.text), ["y"])
         XCTAssertEqual(x.c.messages.map(\.n), [1, 2, 3])
     }
 

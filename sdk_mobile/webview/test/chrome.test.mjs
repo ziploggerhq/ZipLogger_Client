@@ -251,18 +251,18 @@ test('other words, colours or draft while it is open; what is being written stay
 
 test('iOS: the other way to the app, no constructed style sheets, no color-mix, the larger text', { skip }, async () => {
   // Safari 15 is not here to be asked. What it does not have is taken away.
-  let html = build()
+  const html = build()
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)[1]
-  const less = script.replace(/color-mix\(/g, 'color-none(').replace(/font = '-apple-system-body'/, "font = '34px sans-serif'")
   const sha = (x) => createHash('sha256').update(x).digest('base64')
-  html = html.replace(script, () => less).replace(sha(script), () => sha(less))
+  const withText = (px) => { const less = script.replace(/color-mix\(/g, 'color-none(').replace(/font = '-apple-system-body'/, `font = '${px}px sans-serif'`); return html.replace(script, () => less).replace(sha(script), () => sha(less)) }
   const shown = async (o) => {
     const t = await open({ current: 'a', list: [one('a')], messages: [team(1, 'Hello'), visitor(2, 'Not sent', { state: 'failed' })] }, o)
     const styles = await t.page.evaluate(() => { const r = document.querySelector('ziplogger-engage').shadowRoot; const of = (s, p) => getComputedStyle(r.querySelector(s))[p]
-      return { sheets: r.adoptedStyleSheets.length, foot: of('.foot', 'boxShadow'), face: of('.face', 'backgroundColor'), field: of('textarea', 'borderTopColor'), box: of('.box', 'position'), back: of('.back', 'width'), size: of('.z', 'webkitTextSizeAdjust') } })
+      return { sheets: r.adoptedStyleSheets.length, foot: of('.foot', 'boxShadow'), face: of('.face', 'backgroundColor'), field: of('textarea', 'borderTopColor'), box: of('.box', 'position'), back: of('.back', 'width'), size: of('.z', 'webkitTextSizeAdjust'), letters: [of('textarea', 'fontSize'), of('.mail input', 'fontSize')].map(parseFloat) } })
     return { t, styles }
   }
-  const old = await shown({ ios: true, html, init: () => { globalThis.CSSStyleSheet = function () { throw new TypeError('Illegal constructor') }; const real = CSS.supports.bind(CSS); CSS.supports = (...a) => a[1] === '-apple-system-body' || real(...a) } })
+  const apple = () => { globalThis.CSSStyleSheet = function () { throw new TypeError('Illegal constructor') }; const real = CSS.supports.bind(CSS); CSS.supports = (...a) => a[1] === '-apple-system-body' || real(...a) }
+  const old = await shown({ ios: true, html: withText(34), init: apple })
   await old.t.shot('8-ios')
   const now = await shown({})
   assert.deepEqual([old.styles.sheets, now.styles.sheets, old.styles.size, now.styles.size], [0, 2, '200%', '100%'])
@@ -270,6 +270,14 @@ test('iOS: the other way to the app, no constructed style sheets, no color-mix, 
   assert.equal(now.styles.foot, 'rgba(31, 41, 51, 0.18) 0px -1px 0px 0px')
   assert.equal(await old.t.page.evaluate(() => { const f = document.querySelector('ziplogger-engage').shadowRoot.querySelector('textarea'); return f.scrollHeight <= f.clientHeight }), true, 'the larger text fits in the box')
   assert.equal((await old.t.sent('seeing')).length, 1)
+  // Below 16 pixels, counted after the text size, iOS zooms to the field, and the panel is not fitted above the keyboard any more.
+  assert.deepEqual([old.styles.letters, now.styles.letters], [[32, 32], [16, 16]])
+  for (const [px, size] of [[16, 94], [15, 88], [14, 82], [10, 80]]) {
+    const small = await shown({ ios: true, html: withText(px), init: apple })
+    assert.equal(small.styles.size, `${size}%`)
+    for (const letters of small.styles.letters) assert.ok(letters >= 16 && letters < 17.5, `${letters} at ${size}%`)
+    await small.t.close()
+  }
   await old.t.close()
   await now.t.close()
 })

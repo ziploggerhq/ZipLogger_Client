@@ -48,6 +48,8 @@ import ZipLoggerChatCore
     private var unreadListeners: [(Int) -> Void] = []
     private var availableListeners: [(Bool) -> Void] = []
     private weak var window: ChatViewController?
+    /// Stops the opening that waits for the app's own screens, while there is one.
+    private var opening: Clock.Cancel?
     private static let log = Logger(subsystem: "dev.ziplogger.chat", category: "chat")
 
     private override init() { super.init() }
@@ -59,6 +61,7 @@ import ZipLoggerChatCore
         let options = options ?? ZipLoggerChatOptions()
         let next = Setup(apiKey: apiKey, endpoint: options.endpoint, look: options.look, labels: options.labels, appVersion: options.appVersion)
         if let engine {
+            stopOpening()
             window?.leave(animated: false)
             let had = engine.unread
             engine.stop()
@@ -94,7 +97,7 @@ import ZipLoggerChatCore
             self?.tellAvailable(on)
         }
         engine.onChange = { [weak self] in self?.window?.refresh() }
-        engine.onAnswer = { [weak self] in self?.window?.announce($0) }
+        engine.onAnswer = { [weak self] in self?.window?.announce($1, in: $0) }
         self.engine = engine
         for call in waiting { call(engine) }
         waiting = []
@@ -134,35 +137,85 @@ import ZipLoggerChatCore
 
     // ---- the window ---------------------------------------------------------------------------------------------------
 
-    /// Opens the chat over `presenter`, or over what is on the screen. `message` is put in the box and not sent. False, and nothing is
-    /// shown, when the chat is switched off or not started.
+    /// Opens the chat over `presenter`, or over what is on the screen; when that is just coming or going, a moment later. `message` is
+    /// put in the box and not sent. False, and nothing is shown, when the chat is switched off or not started.
     @discardableResult @objc(openFrom:message:) public func open(from presenter: UIViewController? = nil, message: String? = nil) -> Bool {
         show(from: presenter, message: message, conversation: nil)
     }
 
-    @objc public func close() { window?.leave(animated: true) }
+    @objc public func close() {
+        stopOpening()
+        window?.leave(animated: true)
+    }
 
-    @objc public var isOpen: Bool { window?.isBeingDismissed == false && engine?.isOpen == true }
+    @objc public var isOpen: Bool { opening != nil || shown != nil }
+
+    /// The chat that is on the screen and stays there.
+    private var shown: ChatViewController? {
+        guard let window, engine?.isOpen == true, window.isShown, !window.isBeingDismissed else { return nil }
+        return window
+    }
 
     private func show(from presenter: UIViewController?, message: String?, conversation: String?) -> Bool {
+        stopOpening()
         guard let engine, engine.isAvailable else { return false }
-        if let window, engine.isOpen, !window.isBeingDismissed {
+        if let shown {
             guard engine.open(message: message, conversation: conversation) else { return false }
-            window.showThread()
+            shown.showThread()
             return true
         }
         guard let top = Self.top(presenter) else { Self.warn("There is no window to open the chat over."); return false }
-        guard engine.open(message: message, conversation: conversation) else { return false }
+        if !present(engine, over: top, message: message, conversation: conversation) { wait(for: presenter, message: message, conversation: conversation, tries: 60) }
+        return true
+    }
+
+    /// False when UIKit cannot show anything over `top` now. It would only write that to the log.
+    private func present(_ engine: Engine, over top: UIViewController, message: String?, conversation: String?, anyway: Bool = false) -> Bool {
+        // One that the app took away without dismissing it.
+        if let window, !window.isBeingDismissed { window.end() }
+        guard anyway || !Self.moves(top), engine.open(message: message, conversation: conversation) else { return false }
         let web = setup?.look == .web || (setup?.look != .native && engine.chat?.wantsWeb == true)
-        let window = ChatViewController(engine: engine, web: web) { [weak self] gone in
+        let window = ChatViewController(engine: engine, web: web)
+        window.gone = { [weak self, weak window] in
             // Opened again before the one before was off the screen: that one says nothing any more.
-            guard let self, self.window == nil || self.window === gone else { return }
+            guard let self, self.window == nil || self.window === window else { return }
             self.window = nil
             engine.closed()
         }
         self.window = window
         top.present(window, animated: true)
+        guard window.presentingViewController != nil else { window.end(); return false }
         return true
+    }
+
+    /// The app is just closing its menu, or opening a sheet of its own: the chat comes when that is done.
+    private func wait(for presenter: UIViewController?, message: String?, conversation: String?, tries: Int) {
+        opening = Clock.real.later(50) { [weak self, weak presenter] in
+            guard let self else { return }
+            self.opening = nil
+            guard let engine = self.engine, engine.isAvailable else { return }
+            // The presenter may be what was closed.
+            if let top = Self.top(presenter) ?? Self.top(nil), self.present(engine, over: top, message: message, conversation: conversation, anyway: tries == 0) { return }
+            guard tries > 0 else { Self.warn("The app's screens did not come to rest. The chat was not opened."); return }
+            self.wait(for: presenter, message: message, conversation: conversation, tries: tries - 1)
+        }
+    }
+
+    private func stopOpening() {
+        opening?()
+        opening = nil
+    }
+
+    /// Whether it, or something it is in or over, is coming or going.
+    private static func moves(_ top: UIViewController) -> Bool {
+        // top(_:) stops only below one that is going.
+        if top.presentedViewController != nil { return true }
+        var one: UIViewController? = top
+        while let next = one {
+            if next.isBeingPresented || next.isBeingDismissed { return true }
+            one = next.parent ?? next.presentingViewController
+        }
+        return false
     }
 
     private static func top(_ presenter: UIViewController?) -> UIViewController? {

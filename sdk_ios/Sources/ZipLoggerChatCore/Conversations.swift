@@ -36,6 +36,9 @@ import Foundation
     private let screen: () -> Screen
     package var changed: () -> Void = {}
     package var arrived: (Conversation) -> Void = { _ in }
+    /// The team's messages that just came into a conversation that was read before. `arrived` can be earlier: the list knows of an
+    /// answer before its words are here.
+    package var came: (_ conversation: String, _ answers: [Message]) -> Void = { _, _ in }
     package var secretChanged: () -> Void = {}
 
     package private(set) var rows: [Conversation] = []
@@ -73,6 +76,8 @@ import Foundation
         draft = mine?.draft ?? ""
         unsent = mine?.unsent ?? []
         for m in unsent { (m.state, m.tries) = (.sending, 0) }
+        // From now on it is theirs, also when they write nothing: whoever comes after them does not get it.
+        if let mine, mine.who != who().key { keep() }
     }
 
     private func keep() {
@@ -326,8 +331,10 @@ import Foundation
             if before != nil || whole { self.threads[id]?.more = more }
             self.rows = self.rows.map { $0.id == id ? row : $0 }
             // What the list called unread was told of already; what was there before this conversation was opened is not news.
-            if t != nil, before == nil, unread == 0, fresh.contains(where: { !$0.mine && ($0.n ?? 0) > newest }) { self.arrived(row) }
+            let answers = t != nil && before == nil ? fresh.filter { !$0.mine && ($0.n ?? 0) > newest } : []
+            if unread == 0, !answers.isEmpty { self.arrived(row) }
             if !fresh.isEmpty || unread > 0 || before != nil { self.changed() }
+            if !answers.isEmpty { self.came(id, answers) }
             // More than one page arrived since.
             if after != nil, more, !messages.isEmpty { self.lookAtThread(id, mine, done: done) } else { done(r) }
         }

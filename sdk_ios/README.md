@@ -5,10 +5,11 @@ ZipLogger, and the answer arrives in the app. iOS 15 and later. No other package
 
 It comes in two looks, and you choose:
 
-- **native**: UIKit. Follows the system's text size, dark mode, VoiceOver and right-to-left.
+- **native**: UIKit. Follows the system's text size, VoiceOver and right-to-left.
 - **web**: the same panel as on your website, in a web view. The page is part of the package; nothing is loaded from a server.
 
-Both use the same conversations, so changing the look loses nothing.
+Both use the same conversations, so changing the look loses nothing. Light or dark is the workspace's choice; both follow the
+system's dark mode when its theme there is "auto".
 
 ## Install
 
@@ -109,12 +110,15 @@ func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent noti
 - What opens the conversations, and `userHash`: in the Keychain, on this device only.
 - Messages not sent yet, the draft and the id of this installation: a file that is not in backups.
 
-A message that could not be sent stays, also when the app is closed, and is sent at the next start. Deleting the app ends it all.
+A message that could not be sent stays, also when the app is closed, and is sent at the next start. Deleting the app deletes
+the file. iOS keeps the Keychain entry until the app is installed again; at its first start then, the SDK erases it.
 
 The package has a privacy manifest: name, email, user id, device id and support messages, linked to the person, for the app to
 work, not for tracking. Check that it matches what you pass to `identify`.
 
-Before somebody writes or is signed in with a `userHash` there is one request, which asks how the chat is set up. In the background there are none.
+Before somebody writes or is signed in with a `userHash` there is one request, which asks how the chat is set up, and one more that
+registers the device when the app gives a push token. The SDK looks for answers only while the app is in front. When iOS starts the
+app in the background, it can still register the push token and send messages that are waiting.
 
 ## Objective-C
 

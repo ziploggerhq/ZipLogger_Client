@@ -6,6 +6,7 @@ class ChatUITests: XCTestCase {
     class var web: Bool { false }
     private var web: Bool { Self.web }
     private var app: XCUIApplication!
+    private var resized = false
 
     override class var defaultTestSuite: XCTestSuite {
         // This class only holds the scenarios.
@@ -23,12 +24,21 @@ class ChatUITests: XCTestCase {
         if (testRun?.failureCount ?? 0) > 0 { shot("failed") }
         app?.terminate()
         XCUIDevice.shared.appearance = .light
+        if resized { textSize("large") }
     }
 
     // ---- the server's other side ----------------------------------------------------------------------------------------
 
-    @discardableResult private func test(_ what: String, _ body: [String: Any] = [:]) -> [String: Any] {
-        guard let url = URL(string: "http://localhost:15960/_test/\(what)"), let data = try? JSONSerialization.data(withJSONObject: body) else { XCTFail("not a request"); return [:] }
+    @discardableResult private func test(_ what: String, _ body: [String: Any] = [:]) -> [String: Any] { ask("15960/_test/\(what)", body) }
+
+    /// The text size of the whole simulator, as somebody changes it in Settings or the Control Center.
+    private func textSize(_ size: String) {
+        resized = size != "large"
+        XCTAssertNil(ask("15961/text-size/\(size)", [:], 60)["error"])
+    }
+
+    private func ask(_ what: String, _ body: [String: Any], _ seconds: TimeInterval = 10) -> [String: Any] {
+        guard let url = URL(string: "http://localhost:\(what)"), let data = try? JSONSerialization.data(withJSONObject: body) else { XCTFail("not a request"); return [:] }
         var r = URLRequest(url: url)
         r.httpMethod = "POST"
         r.httpBody = data
@@ -40,7 +50,7 @@ class ChatUITests: XCTestCase {
             out.value = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
             came.fulfill()
         }.resume()
-        wait(for: [came], timeout: 10)
+        wait(for: [came], timeout: seconds)
         return out.value
     }
 
@@ -220,6 +230,101 @@ class ChatUITests: XCTestCase {
         XCTAssertTrue(button("zl-send", "Send").isHittable)
         XCTAssertTrue(button("zl-close", "Close").isHittable)
         shot("big-text")
+    }
+
+    func testSmallTextDoesNotZoomThePage() {
+        textSize("extra-small")
+        launch()
+        open()
+        let close = button("zl-close", "Close"), before = close.frame
+        write("small letters")
+        keyboardCoversNothing()
+        // Zoomed, the header is larger, and its end is off the screen.
+        XCTAssertEqual(close.frame.width, before.width, accuracy: 1)
+        XCTAssertEqual(close.frame.midX, before.midX, accuracy: 1)
+        XCTAssertTrue(close.isHittable)
+        shot("small-text")
+    }
+
+    func testTheTextSizeChangesWhileTheChatIsOpen() {
+        launch()
+        open()
+        say("Letters")
+        until("the message at the server") { self.sent.count == 1 }
+        let before = text("Letters").frame.height
+        textSize("accessibility-large")
+        until("larger letters", 15) { self.text("Letters").frame.height > before * 1.4 }
+        shot("text-grown")
+    }
+
+    func testTheNewConversationButtonGrowsWithItsTitle() throws {
+        try XCTSkipIf(web, "the page's button is as high as its text")
+        launch(arguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        open()
+        say("x")
+        until("the message at the server") { self.sent.count == 1 }
+        app.buttons["zl-back"].tap()
+        let new = app.buttons["zl-new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        // One line of these letters is about 65 points high, and the title does not fit on one.
+        XCTAssertGreaterThan(new.frame.height, 120)
+        XCTAssertLessThanOrEqual(new.frame.maxY, app.frame.maxY)
+        shot("big-text-list")
+    }
+
+    // ---- the app's own screens ----------------------------------------------------------------------------------------------
+
+    func testTheAppShowsAnotherRootAndDismissesNothing() {
+        launch(["ZL_OTHER_ROOT": "1"])
+        open()
+        say("Where is it?")
+        until("the message at the server") { self.sent.count == 1 }
+        XCUIDevice.shared.press(.home)
+        until("the app is in the background") { self.app.state != .runningForeground }
+        app.activate()
+        until("the chat is gone with the old root") { self.app.buttons["help"].isHittable }
+        // Nobody sees the answer, so it is not read.
+        test("answer", ["text": "It is on its way"])
+        until("the badge") { self.app.buttons["help"].label == "Help (1)" }
+        shot("other-root")
+        // And the button works.
+        open()
+        see("It is on its way")
+        button("zl-close", "Close").tap()
+        until("the badge is gone") { self.app.buttons["help"].label == "Help" }
+    }
+
+    func testOpenedFromAMenuThatIsJustClosing() {
+        launch()
+        let help = app.buttons["help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 20))
+        until("the chat is available") { help.isEnabled }
+        app.buttons["menu"].tap()
+        let contact = app.buttons["contact"]
+        XCTAssertTrue(contact.waitForExistence(timeout: 10))
+        until("the menu is there") { contact.isHittable }
+        contact.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 20), "the chat did not open")
+        XCTAssertFalse(contact.exists)
+        say("From the menu")
+        until("the message at the server") { self.sent == ["From the menu"] }
+        shot("from-a-menu")
+        button("zl-close", "Close").tap()
+        until("the chat is closed") { help.isHittable }
+        test("answer", ["text": "Hello"])
+        until("the badge") { help.label == "Help (1)" }
+    }
+
+    func testOpenedWhileAMenuIsJustComing() {
+        launch(["ZL_WITH_MENU": "1"])
+        let help = app.buttons["help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 20))
+        until("the chat is available") { help.isEnabled }
+        app.buttons["menu"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 20), "the chat did not open")
+        button("zl-close", "Close").tap()
+        // The menu is under it.
+        until("the chat is closed") { self.app.buttons["contact"].isHittable }
     }
 
     func testEarlierMessages() {

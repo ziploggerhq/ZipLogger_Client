@@ -12,7 +12,7 @@ UDID=$(xcrun simctl list devices available -j | node -e '
   const version = (k) => k.split("iOS-")[1].split("-").map(Number)
   const newest = Object.keys(all).filter((k) => k.includes(".iOS-") && all[k].some((d) => d.name.startsWith("iPhone"))).sort((a, b) => version(b)[0] - version(a)[0] || version(b)[1] - version(a)[1])[0]
   console.log(all[newest].find((d) => d.name.startsWith("iPhone")).udid)')
-node server.mjs > "$OUT/server.log" 2>&1 & SERVER=$!
+ZL_SIMULATOR="$UDID" node server.mjs > "$OUT/server.log" 2>&1 & SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT
 # The tests type on the keyboard of the screen.
 defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false

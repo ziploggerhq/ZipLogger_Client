@@ -14,7 +14,7 @@ import ZipLoggerChatCore
     private let list = UITableView(frame: .zero, style: .plain)
     private let composer: Composer
     private let startBar = UIView()
-    private let startButton = UIButton(type: .system)
+    private let startButton = TallButton(type: .system)
     private lazy var threadData = UITableViewDiffableDataSource<Int, String>(tableView: thread) { [weak self] table, path, key in self?.threadCell(table, path, key) }
     private lazy var listData = UITableViewDiffableDataSource<Int, String>(tableView: list) { [weak self] table, path, key in self?.listCell(table, path, key) }
 
@@ -72,8 +72,6 @@ import ZipLoggerChatCore
         list.tableFooterView = UIView(frame: .zero)
 
         startButton.setTitle(engine.labels["newConversation"], for: .normal)
-        startButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)
-        startButton.titleLabel?.adjustsFontForContentSizeCategory = true
         startButton.titleLabel?.numberOfLines = 0
         startButton.titleLabel?.textAlignment = .center
         startButton.accessibilityIdentifier = "zl-new"
@@ -146,6 +144,8 @@ import ZipLoggerChatCore
         startButton.backgroundColor = UIColor(look.accent)
         startButton.setTitleColor(UIColor(look.onAccent), for: .normal)
         startButton.layer.cornerRadius = min(24, look.radius * 0.6)
+        startButton.titleLabel?.font = .preferredFont(forTextStyle: .headline)          // the text size may be another one
+        startButton.setNeedsLayout()
     }
 
     func refresh() {
@@ -234,10 +234,11 @@ import ZipLoggerChatCore
         atEnd = thread.contentSize.height + thread.contentInset.bottom - thread.contentOffset.y - thread.bounds.height < 60
     }
 
-    func announce(_ conversation: Conversation) {
-        guard !listing, conversation.id == engine.talk?.at, let m = engine.talk?.messages.last(where: { !$0.mine }) else { return }
-        let who = m.name ?? engine.chat?.teamName ?? engine.labels["team"]
-        UIAccessibility.post(notification: .announcement, argument: "\(who): \(m.text)")
+    func announce(_ answers: [Message], in conversation: String) {
+        guard !listing, conversation == engine.talk?.at else { return }
+        // In one: the next announcement would cut off the one before.
+        let all = answers.map { "\($0.name ?? engine.chat?.teamName ?? engine.labels["team"]): \($0.text)" }
+        UIAccessibility.post(notification: .announcement, argument: all.joined(separator: "\n"))
     }
 
     // ---- cells --------------------------------------------------------------------------------------------------------------

@@ -20,6 +20,22 @@ import ZipLoggerChatCore
     return c
 }
 
+/// As high as its title needs, also on more than one line. A plain UIButton counts one.
+@MainActor final class TallButton: UIButton {
+    private var tall: CGFloat = 48
+
+    override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: tall) }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.width > 0, let titleLabel else { return }
+        let next = max(48, titleLabel.sizeThatFits(CGSize(width: bounds.width, height: .greatestFiniteMagnitude)).height.rounded(.up) + 24)
+        guard next != tall else { return }
+        tall = next
+        invalidateIntrinsicContentSize()
+    }
+}
+
 /// Picture or letter, title, reply time, back and close, on the accent colour.
 @MainActor final class HeaderView: UIView {
     let back = UIButton(type: .system)

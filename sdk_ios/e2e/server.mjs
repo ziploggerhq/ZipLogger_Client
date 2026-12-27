@@ -2,6 +2,7 @@
 //   node sdk_ios/e2e/server.mjs
 // 15960: the stand-in for ZipLogger, the same one the Android SDK is tested with.
 // 15961: a server that does not behave: every path answers with one kind of trouble.
+import { execFile } from 'node:child_process'
 import { createServer } from 'node:http'
 import { start } from '../../sdk_android/e2e/server.mjs'
 
@@ -13,7 +14,10 @@ const followed = []
 createServer((req, res) => {
   req.resume()
   const json = { 'Content-Type': 'application/json' }
-  switch (new URL(req.url, 'http://x').pathname.split('/')[1]) {
+  const [, what, which] = new URL(req.url, 'http://x').pathname.split('/')
+  switch (what) {
+    // The simulator's text size, which a UI test cannot change itself: extra-small … large (as it comes) … accessibility-extra-extra-extra-large.
+    case 'text-size': execFile('xcrun', ['simctl', 'ui', process.env.ZL_SIMULATOR || 'booted', 'content_size', String(which)], (error) => { res.writeHead(error ? 500 : 200, json); res.end(JSON.stringify({ error: error?.message })) }); break
     // With the key and the secret in it, a request that follows this hands them to somebody else.
     case 'redirect': res.writeHead(307, { Location: 'http://127.0.0.1:15961/followed' }); res.end(); break
     case 'followed': followed.push(req.method); res.writeHead(200, json); res.end('{}'); break

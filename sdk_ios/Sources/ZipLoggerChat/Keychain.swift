@@ -6,10 +6,12 @@ import ZipLoggerChatCore
 /// One item of the Keychain: readable after the first unlock, only on this device, and in no backup.
 @MainActor final class KeychainKeeper: Keeper {
     private let account: String
+    // Apps of one company can share a Keychain, and what one of them erases or writes over is gone for the other.
+    private let service = "dev.ziplogger.chat." + (Bundle.main.bundleIdentifier ?? "")
     init(account: String) { self.account = account }
 
     private var item: [CFString: Any] {
-        [kSecClass: kSecClassGenericPassword, kSecAttrService: "dev.ziplogger.chat", kSecAttrAccount: account]
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
     }
 
     func load() -> Loaded {
