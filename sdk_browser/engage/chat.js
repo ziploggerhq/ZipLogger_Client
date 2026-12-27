@@ -107,8 +107,9 @@ export function showChat(ctx) {
     for (const m of messages) {
       if (m.at && (!before?.at || day(before.at) !== day(m.at))) rows.push([`d${day(m.at)}`, () => el('div', { class: 'day', text: day(m.at) })])
       const who = m.from === 'visitor' ? L.you : m.name || chat().teamName || L.team
+      const at = m.at && time(m.at, { hour: 'numeric', minute: '2-digit' })      // nothing when the page's language is no language
       if (!before || before.from !== m.from || before.name !== m.name || new Date(m.at) - new Date(before.at) > 600_000)
-        rows.push([`b${m.id}`, () => el('div', { class: m.from === 'visitor' ? 'by me' : 'by' }, el('bdi', { text: who }), m.at && ' · ', m.at && el('bdi', { text: time(m.at, { hour: 'numeric', minute: '2-digit' }) }))])
+        rows.push([`b${m.id}`, () => el('div', { class: m.from === 'visitor' ? 'by me' : 'by' }, el('bdi', { text: who }), at && ' · ', at && el('bdi', { text: at }))])
       rows.push([`m${m.id}${m.state || ''}`, () => el('div', { class: `m${m.from === 'visitor' ? ' me' : ''}${m.state ? ' wait' : ''}`, dir: 'auto' }, text(m.text))])
       if (m.state === 'failed') rows.push([`f${m.id}`, () => el('div', { class: 'fail', role: 'alert' }, el('span', { class: 'err', style: 'margin:0', text: L.notSent }), el('button', { type: 'button', text: L.retry, onclick: () => store.again(m.id) }))])
       before = m
