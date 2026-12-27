@@ -29,8 +29,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Temporary: what makes the first minutes of the simulator slow.
+  slow:
+    runs-on: macos-26
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [plain, warm, novideo, warm-novideo]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          export BUILD="$RUNNER_TEMP/build" LOOK=native
+          case "${{ matrix.how }}" in warm*) export WARM=1 ;; esac
+          case "${{ matrix.how }}" in *novideo) sed -i '' 's/test: { config: Debug, targets/test: { config: Debug, preferredScreenCaptureFormat: screenshots, targets/' sdk_ios/Example/project.yml; grep -n preferred sdk_ios/Example/project.yml ;; esac
+          # Built first, so that the building is no load of the first try.
+          (cd sdk_ios/Example && (command -v xcodegen || brew install --quiet xcodegen) && xcodegen --quiet && xcodebuild build-for-testing -project ZipLoggerChatExample.xcodeproj -scheme Example -destination 'generic/platform=iOS Simulator' -derivedDataPath "$BUILD" -quiet) || true
+          for n in 1 2; do
+            [ $n = 1 ] || { xcrun simctl shutdown all; xcrun simctl erase all; }
+            echo "NOTE == ${{ matrix.how }} try $n"
+            OUT="$RUNNER_TEMP/ios-sdk/$n" bash sdk_ios/e2e/run.sh || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slow-${{ matrix.how }}
+          path: |
+            ${{ runner.temp }}/ios-sdk/*/*.log
+          if-no-files-found: ignore
+          retention-days: 3
   # One job, because Macs are scarce: whoever gets one does everything.
   test:
+    if: false
     runs-on: macos-26
     timeout-minutes: 90
     steps:
