@@ -280,6 +280,10 @@ class ChatUITests: XCTestCase {
         until("larger letters", 15) { self.text("Letters").frame.height > before * 1.4 }
         until("a box as high as its line", 5) { self.field.frame.height > box * 1.15 }
         shot("text-grown")
+        write("Written in it, on more than one line")
+        until("a box as high as its lines", 5) { self.field.frame.height > box * 2 }
+        keyboardCoversNothing()
+        shot("text-grown-written")
     }
 
     func testTheNewConversationButtonGrowsWithItsTitle() throws {

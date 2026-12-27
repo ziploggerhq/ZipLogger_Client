@@ -127,7 +127,65 @@ test('a notification opens its conversation over the list', { skip }, async () =
   await t.say({ openVersion: 2 })
   assert.equal(await last(), 'b', 'also the conversation it was in before')
   assert.deepEqual((await t.sent()).filter((m) => m.type !== 'seeing'), [{ type: 'ready' }])
+  await t.page.getByRole('button', { name: 'Conversations' }).click()
+  await t.say({ current: null, messages: [], openVersion: 3, draft: 'Order 1042: ', draftVersion: 2 })
+  assert.equal(await last(), null, 'words the app prepared, for a conversation that has not begun')
+  assert.equal(await t.page.locator('textarea').inputValue(), 'Order 1042: ')
   await t.close()
+})
+
+test('a screen that is made again begins where the last one was', { skip }, async () => {
+  const list = [one('a'), one('b')]
+  const messages = [team(1, 'Good news')]
+  for (const [what, state, seeing] of [
+    ['on the list, with a conversation behind it', { current: 'a', messages, listing: true }, false],
+    ['writing a new conversation', { listing: false }, null],
+    ['in a conversation', { current: 'a', messages, listing: false }, 'a'],
+    ['no list any more', { list: [], listing: true }, null],
+    ['the app says nothing: no conversation', {}, false],
+    ['the app says nothing: a conversation', { current: 'a', messages }, 'a'],
+  ]) {
+    const t = await open({ list, draft: 'half', ...state })
+    assert.deepEqual(await t.sent(), [{ type: 'ready' }, { type: 'seeing', id: seeing }], what)
+    assert.equal(await t.page.locator('textarea').inputValue(), 'half', what)
+    // It is for the beginning only.
+    if (seeing === null && !state.list) {
+      assert.equal(await t.page.evaluate(() => ZipLoggerChatView.back()), true, 'the list is there to go back to')
+      await t.say({ list: [one('b'), one('a')] })
+      assert.deepEqual((await t.sent('seeing')).at(-1), { type: 'seeing', id: false })
+    }
+    await t.close()
+  }
+})
+
+test('lying down with the keyboard: the box is above it, and the email is not lost', { skip }, async () => {
+  for (const [height, ios] of [[150, false], [105, false], [120, true]]) {
+    const t = await open({ wantsEmail: true }, { view: { width: 780, height: 330 }, ios })
+    const { page } = t
+    const at = (selector) => page.evaluate((s) => { const r = document.querySelector('ziplogger-engage').shadowRoot; const x = r.querySelector(s).getBoundingClientRect(); return { top: x.top, bottom: x.bottom, height: x.height, moved: r.querySelector('.box').scrollTop } }, selector)
+    const fits = async (what) => { for (const s of ['textarea', '.send']) { const r = await at(s); assert.ok(r.moved === 0 && r.top >= 0 && r.bottom <= height && r.height >= 48, `${what}, ${height}: ${s} ${JSON.stringify(r)}`) } }
+    await page.getByLabel(/Your email/).fill('nobody')
+    await page.locator('textarea').tap()
+    await page.setViewportSize({ width: 780, height })
+    await fits('the keyboard came')
+    await page.keyboard.type('Hello ')
+    await fits('one line')
+    await page.keyboard.insertText('word '.repeat(300))
+    await fits('many lines')
+    await t.shot(`9-lying-${height}`)
+    await page.getByRole('button', { name: 'Send' }).click()
+    assert.deepEqual(await t.sent('send'), [], 'what is no address is not left out without a word')
+    await fits('the error')
+    await page.keyboard.press('Control+A')
+    await page.keyboard.type('a@example.com')
+    assert.ok((await at('.mail')).height >= 20)
+    await page.getByRole('button', { name: 'Send' }).click()
+    assert.equal((await t.sent('send'))[0].email, 'a@example.com')
+    await page.setViewportSize({ width: 780, height: 330 })
+    assert.equal(await page.getByRole('button', { name: 'Close' }).isVisible(), true)
+    assert.equal((await at('.top')).top, 0)
+    await t.close()
+  }
 })
 
 test('what people write is text, whatever it is, and links go to the app', { skip }, async () => {

@@ -29,6 +29,7 @@ export class Store {
       theme: object(s.theme), chat: object(s.chat), labels: { ...ENGAGE_LABELS, ...texts(s.labels) }, dir: s.dir === 'rtl' ? 'rtl' : 'ltr', language: languageOf(s.language),
       current: s.current || null, list: rows(s.list), messages: rows(s.messages), more: !!s.more, wantsEmail: !!s.wantsEmail,
       draft: typeof s.draft === 'string' ? s.draft : '', draftVersion: s.draftVersion, openVersion: s.openVersion,
+      listing: typeof s.listing === 'boolean' ? s.listing : undefined,
     }
     if (this.going && this.going.id !== next.current) {
       this.held = next
@@ -74,6 +75,7 @@ export class Store {
 export const faint = (hex, opacity) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${opacity})`
 
 /** What is different from the panel in a site: it is the screen. Controls are 48 pixels, and nothing is under a notch or a keyboard. */
+// A phone lying down has little left above its keyboard: the box to write in keeps its place, the email scrolls, and the header goes.
 // iOS zooms the page to a field with letters below 16 pixels, counted after the text size: there the smaller ones are made up for.
 const screenCss = (l, size) => `
 .z{--line:${faint(l.text, 0.18)};--soft:${faint(l.text, 0.07)};-webkit-text-size-adjust:${size}%;text-size-adjust:${size}%;-webkit-tap-highlight-color:transparent}
@@ -87,7 +89,9 @@ const screenCss = (l, size) => `
 .m{max-width:min(84%,640px)}.m:not([dir]),textarea{unicode-bidi:plaintext}.m a{-webkit-touch-callout:none;-webkit-user-drag:none}
 .write textarea,.mail input{min-height:48px;font-size:${size < 100 ? Math.ceil(1600 / size) : 16}px}.write textarea{padding-block:11px}.send{width:48px;height:48px}::placeholder{color:inherit;opacity:.65}
 .btn{min-height:48px}.fail{align-items:center}.fail button{min-width:48px;min-height:48px}.btn:active,.send:active,.conv:active{opacity:.7}
-.foot{border-top:0;box-shadow:0 -1px 0 var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.start{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.kb .foot,.kb .start{padding-bottom:12px}`
+.foot{border-top:0;box-shadow:0 -1px 0 var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.start{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}.kb .foot,.kb .start{padding-bottom:12px}
+@media (max-height:360px){.log{flex-basis:0}.foot{display:flex;flex-direction:column;flex:0 1 auto;min-height:0}.foot .err{flex:none}.mail{flex:0 1000 auto;min-height:20px;overflow:auto}.write{flex:0 1 auto;min-height:48px}.mail:focus-within{flex-shrink:1}.mail:focus-within~.write{flex-shrink:1000}.write textarea{max-height:min(140px,100%)}}
+@media (max-height:240px){.box{padding-top:env(safe-area-inset-top,0px)}.top,.top~.x{display:none}.log{padding-block:0}.foot{padding-block:6px}.foot .err{margin-bottom:2px}.mail{margin-bottom:4px}}`
 
 function restyle(root, css) {
   // A constructed sheet is stronger than a style element: this one goes where the panel's own went.
@@ -157,18 +161,23 @@ export function mount() {
     panel.style.bottom = keyboard ? `${covered}px` : ''
   }
 
+  /** `listing`: begin with the list (true), or with the thread, also when no conversation is open (false). Without it the panel decides. */
   const make = (theme, labels, listing) => {
-    const was = view && { listing, text: $('textarea').value, email: $('input').value, focused: view.host.shadowRoot.activeElement?.localName }
+    const was = view && { text: $('textarea').value, email: $('input').value, focused: view.host.shadowRoot.activeElement?.localName }
     if (view) { const old = view; view = null; old.close() }
     const l = look(theme)
     document.documentElement.style.colorScheme = l.dark ? 'dark' : 'light'
     document.body.style.background = l.background
+    // Where no conversation is open the panel begins with the list, if it knows of one.
+    const { list } = store.state
+    if (listing === false) store.state = { ...store.state, list: [] }
     // Quiet: the keyboard comes when somebody wants to write.
     view = showChat({ theme, labels, store, chat: () => store.state.chat, draft: () => (was ? was.text : store.state.draft), keepDraft: (text) => { if (!filling) tell({ type: 'draft', text }) }, quiet: true, closed: () => {} })
+    if (listing === false) { store.state = { ...store.state, list }; view.draw() }
     restyle(view.host.shadowRoot, screenCss(l, textSize()))
     fill($('textarea').value)      // measured before these styles were there
+    if (listing) $('.back').click()
     if (was) {
-      if (was.listing) $('.back').click()
       $('input').value = was.email
       if (was.focused === 'textarea' || was.focused === 'input') $(was.focused).focus({ preventScroll: true })
     }
@@ -194,9 +203,9 @@ export function mount() {
     const wanted = JSON.stringify([theme, labels, dir, language, chat.avatarUrl, chat.teamName, chat.title, textSize(), dark.matches])
     const first = !view
     const listing = !first && view.seeing() === false
-    // The app opened a conversation (a notification) over the list. Only a new panel leaves the list without a tap.
-    const leave = listing && !!current && (current !== at || openVersion !== opened)
-    if (wanted !== drawn || leave) { make(theme, labels, listing && !leave); drawn = wanted } else view.draw()
+    // The app opened something (a notification, a prepared message) over the list. Only a new panel leaves the list without a tap.
+    const leave = listing && ((!!current && current !== at) || openVersion !== opened)
+    if (wanted !== drawn || leave) { make(theme, labels, first ? store.state.listing : leave ? false : listing || undefined); drawn = wanted } else view.draw()
     at = current
     opened = openVersion
     if (!first && draftVersion !== version) fill(draft)

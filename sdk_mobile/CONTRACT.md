@@ -17,6 +17,7 @@ Both looks show the same conversations, and switching loses nothing, the unsent 
 ## Public API (same names on both platforms, in each one's idiom)
 
 `ZipLoggerChat` is a singleton. All calls are for the main thread and never throw into the app; callbacks come on the main thread.
+From Java a null can come where Kotlin's type says there is none: it is logged and ignored.
 
 | | |
 |---|---|
@@ -28,7 +29,7 @@ Both looks show the same conversations, and switching loses nothing, the unsent 
 | `unread` , `onUnreadChange(listener)` | Answers the user has not seen. For a badge on the app's own button |
 | `isAvailable`, `onAvailableChange(listener)` | Whether the workspace has the chat switched on. An app hides its button when not |
 | `setPushToken(token?)` | FCM token / APNs token. The SDK never asks for permission. null = stop |
-| `handleNotification(payload, from)` | True when the notification is about the chat; opens that conversation |
+| `handleNotification(payload, from)` | True when the notification is about the chat; opens that conversation. Android: in `onCreate` only when the saved state is null, because an activity that is made again gets the old intent |
 
 No launcher button is drawn over the app; the app has its own.
 
@@ -39,6 +40,8 @@ No launcher button is drawn over the app; the app has its own.
   `''` over when the user has none, else sends it once as `earlier`; at most 5 users. The key is a hash of the user id, not the id.
 - Tokens: iOS Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`), Android private storage encrypted with a key in
   AndroidKeyStore. When the key is lost (restored backup), start with a new token; never crash. Excluded from backups.
+- Before the first unlock after a restart none of it can be read, which must not be taken for "nothing stored". There is no engine then:
+  `identify`, `logout` and `setPushToken` wait, `open` answers false, and nothing is written.
 - Nothing of it, and no message text, is ever logged.
 
 ## The engine
@@ -80,7 +83,10 @@ for people who are not signed in (`askEmail`, nobody signed in, no message yet),
 the same defaults and rules as `look()` in `dom.js` (only #rrggbb; `light` | `dark` | `auto`). Labels: the keys and English defaults of
 `engage.js`. Right-to-left follows the app's layout direction; each message by its own text. Text is text: no HTML, no Markdown; only http(s)
 addresses become links and open outside the app. No "typing", no "online": nothing the team did not say.
-Accessibility: TalkBack/VoiceOver labels on every control, a new answer is announced, font scaling, 44pt/48dp targets, keyboard never covers the box.
+Accessibility: TalkBack/VoiceOver labels on every control, a new answer is announced (several at once in one text, "name: words" each), font
+scaling, 44pt/48dp targets, keyboard never covers the box. Where there is little room above it (a phone lying down), the box keeps at least one
+line, the email field scrolls, and the header goes away while somebody writes. An email that is none is said to be wrong, never left out silently.
+What is opened from outside (`open`, a notification) while the list is on the screen leaves the list.
 Pictures: https only, no cookies, failing = the letter.
 
 ## The web look's bridge
@@ -89,8 +95,10 @@ Pictures: https only, no cookies, failing = the letter.
 the policy `default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'sha256-…'` (or a nonce-free equivalent). No storage, no cookies.
 
 App → page: `ZipLoggerChatView.state(<json>)`, all of it each time, only when it changed:
-`{ theme, chat, labels, dir, language, current, list, messages, more, wantsEmail, draft }` (`list`, `messages` as `Conversations.list()/messages()`;
-`draft` is read on the first one and whenever `draftVersion` changed). The JSON is passed as data (a properly escaped literal: also `<`, U+2028, U+2029), never pasted together from text.
+`{ theme, chat, labels, dir, language, current, list, messages, more, wantsEmail, draft, draftVersion, openVersion?, listing? }` (`list`, `messages` as `Conversations.list()/messages()`;
+`draft` is read on the first one and whenever `draftVersion` changed). `openVersion` goes up each time something is opened from outside: the page leaves the list then. An app that
+sends none loads the page again instead (iOS). `listing` is read on the first one only, by an app whose screen was made again: true begins with the list,
+false with the thread, also when no conversation has begun. Without it the page begins with the list when there is one and `current` is null. The JSON is passed as data (a properly escaped literal: also `<`, U+2028, U+2029), never pasted together from text.
 
 Page → app, one JSON string each (`ZipLoggerNative.post(json)` on Android through `addJavascriptInterface`/WebMessage; `webkit.messageHandlers.ziplogger` on iOS):
 `{type:'ready'}`, `{type:'open',id}`, `{type:'begin'}`, `{type:'send',text,email?}`, `{type:'again',id}`, `{type:'older'}`, `{type:'draft',text}`,

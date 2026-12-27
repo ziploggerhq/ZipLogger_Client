@@ -55,6 +55,8 @@ import ZipLoggerChatCore
         back.accessibilityIdentifier = "zl-back"
         close.setImage(UIImage(systemName: "xmark"), for: .normal)
         close.accessibilityIdentifier = "zl-close"
+        // Grow with the texts beside them, also while the chat is open.
+        for b in [back, close] { b.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(textStyle: .body), forImageIn: .normal) }
         title.accessibilityTraits = .header
         title.accessibilityIdentifier = "zl-title"
         letter.adjustsFontForContentSizeCategory = false          // the circle does not grow
@@ -525,10 +527,20 @@ import ZipLoggerChatCore
     private func grow() {
         hint.isHidden = !field.text.isEmpty
         guard field.bounds.width > 0 else { return }
-        let wanted = field.sizeThatFits(CGSize(width: field.bounds.width, height: .greatestFiniteMagnitude)).height.rounded(.up)
+        let wanted = max(field.sizeThatFits(CGSize(width: field.bounds.width, height: .greatestFiniteMagnitude)).height, needed).rounded(.up)
         field.isScrollEnabled = wanted > Self.tallest
         let next = min(Self.tallest, max(44, wanted))
         if height.constant != next { height.constant = next }
+    }
+
+    /// What the words need in the font of now: an empty text view goes on measuring with the one it had.
+    private var needed: CGFloat {
+        let font = UIFont.preferredFont(forTextStyle: .body), words = field.text ?? ""
+        let around = field.textContainerInset, side = field.textContainer.lineFragmentPadding
+        let room = CGSize(width: field.bounds.width - around.left - around.right - 2 * side, height: .greatestFiniteMagnitude)
+        // An empty last line counts.
+        let all = NSAttributedString(string: words.isEmpty || words.hasSuffix("\n") ? words + " " : words, attributes: [.font: font])
+        return all.boundingRect(with: room, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height + around.top + around.bottom
     }
 
     func textViewDidChange(_ textView: UITextView) {

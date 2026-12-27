@@ -18,6 +18,7 @@ test('a state with holes in it is still a state', () => {
   assert.deepEqual([store.state.labels.close, store.state.labels.send, store.state.draft, store.state.dir, store.state.language], ['Fermer', 'Send', '', 'ltr', ''])
   store.take({ language: 'he_IL', dir: 'rtl' })
   assert.deepEqual([store.state.language, store.state.dir], ['he-IL', 'rtl'])
+  assert.deepEqual([undefined, null, 'x', 0, true, false].map((listing) => { store.take({ listing }); return store.state.listing }), [undefined, undefined, undefined, undefined, true, false])
 })
 
 test('a conversation that was opened is shown at once, and an answer from before does not bring the old one back', () => {
