@@ -53,13 +53,15 @@ jobs:
         if: always()
         run: xcodebuild build -scheme ZipLoggerChat -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet
 
-  # The two looks at the same time, each in its own simulator.
+  # The two looks at the same time, each in its own simulator, on two versions of macOS and Xcode.
   ui:
     strategy:
       fail-fast: false
       matrix:
-        look: [native, web]
-    runs-on: macos-26
+        include:
+          - { look: native, os: macos-26 }
+          - { look: web, os: macos-15 }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +70,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Tools
+        run: xcodebuild -version && xcrun simctl list runtimes
       - name: UI tests in a simulator
         run: bash sdk_ios/e2e/run.sh
         env:

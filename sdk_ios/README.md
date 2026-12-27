@@ -70,7 +70,7 @@ ZipLoggerChat.shared.start(apiKey: "zk_...", options: options)
 
 | Option | |
 |---|---|
-| `look` | `.auto` (default): what the workspace chose; a change is used from the next start on. `.native` and `.web` decide it in the app |
+| `look` | `.auto` (default): what the workspace chose; a change is used the next time the chat opens after the SDK heard of it, which can take some minutes. `.native` and `.web` decide it in the app |
 | `labels` | Your words, for another language or another tone. Missing ones are in English |
 | `endpoint` | Your own ZipLogger. `https`, or `http` for localhost |
 | `appVersion` | Default: the version of the app |
