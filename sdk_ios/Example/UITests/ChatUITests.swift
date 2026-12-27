@@ -78,8 +78,11 @@ class ChatUITests: XCTestCase {
         XCTAssertTrue(help.waitForExistence(timeout: 20))
         until("the chat is available") { help.isEnabled }
         help.tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 20), "the chat did not open")
+        XCTAssertTrue(field.waitForExistence(timeout: 20), notOpen)
     }
+
+    /// On a simulator that has just started, the first web page can take longer than the 10 seconds after which the native look is shown.
+    private var notOpen: String { web && app.buttons["zl-close"].exists ? "the page said nothing for 10 seconds, and the native look was shown" : "the chat did not open" }
 
     private var field: XCUIElement { web ? app.webViews.textViews.firstMatch : app.textViews["zl-field"] }
     private func button(_ native: String, _ page: String) -> XCUIElement { web ? app.webViews.buttons[page].firstMatch : app.buttons[native].firstMatch }
@@ -335,7 +338,7 @@ class ChatUITests: XCTestCase {
         XCTAssertTrue(contact.waitForExistence(timeout: 10))
         until("the menu is there") { contact.isHittable }
         contact.tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 20), "the chat did not open")
+        XCTAssertTrue(field.waitForExistence(timeout: 20), notOpen)
         XCTAssertFalse(contact.exists)
         say("From the menu")
         until("the message at the server") { self.sent == ["From the menu"] }
@@ -352,8 +355,8 @@ class ChatUITests: XCTestCase {
         XCTAssertTrue(help.waitForExistence(timeout: 20))
         until("the chat is available") { help.isEnabled }
         app.buttons["menu"].tap()
-        XCTAssertTrue(field.waitForExistence(timeout: 20), "the chat did not open")
-        // The menu is under it.
+        XCTAssertTrue(field.waitForExistence(timeout: 20), notOpen)
+        // The menu is under it. Once, on a page that was drawn half a second before, the tap did nothing: then this says whether the next one does.
         let contact = app.buttons["contact"], closed = { contact.exists && contact.isHittable }
         let start = Date()
         button("zl-close", "Close").tap()
