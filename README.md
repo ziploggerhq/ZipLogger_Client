@@ -72,6 +72,8 @@ The SDKs themselves live in this repository, so you can read exactly what runs i
 | Java | [`sdk_java/`](sdk_java) | `dev.ziplogger:ziplogger` (Maven Central) |
 | Ruby | [`sdk_ruby/`](sdk_ruby) | `gem install ziplogger` |
 | PHP | [`sdk_php/`](sdk_php) | `composer require ziplogger/ziplogger` |
+| iOS chat | [`sdk_ios/`](sdk_ios) | Not released yet: [Chat in iOS and Android apps](docs/mobile-chat.md) |
+| Android chat | [`sdk_android/`](sdk_android) | Not released yet: [Chat in iOS and Android apps](docs/mobile-chat.md) |
 | .NET | published from the platform repo | `dotnet add package ZipLogger.Extensions.Logging` |
 
 All packages are MIT licensed and share one version number (currently 0.3.3, and 0.4.0 for the

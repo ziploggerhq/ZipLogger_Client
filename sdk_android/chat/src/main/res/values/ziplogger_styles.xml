@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Of the platform, not of the app: the chat looks the same whatever the app's theme is. -->
+  <style name="ZipLoggerChat.Light" parent="@android:style/Theme.Material.Light.NoActionBar" />
+  <style name="ZipLoggerChat.Dark" parent="@android:style/Theme.Material.NoActionBar" />
+  <style name="ZipLoggerChat" parent="ZipLoggerChat.Light" />
+</resources>

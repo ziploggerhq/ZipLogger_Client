@@ -203,7 +203,8 @@ export function bubblesOf(text) {
   return out
 }
 
-const INLINE = /`([^`]+)`|!\[([^\]]*)\]\(\s*([^)\s]+)\s*\)|\[([^\]]+)\]\(\s*([^)\s]+)\s*\)|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s](?:[^*]*[^*\s])?)\*(?!\w)|(?<!\w)_([^_\s](?:[^_]*[^_\s])?)_(?!\w)/
+// The character before *these* and _these_ is part of the match: Safari before 16.4 cannot read a lookbehind, nor any file with one.
+const INLINE = /`([^`]+)`|!\[([^\]]*)\]\(\s*([^)\s]+)\s*\)|\[([^\]]+)\]\(\s*([^)\s]+)\s*\)|\*\*(.+?)\*\*|(^|[^\w*])\*([^*\s](?:[^*]*[^*\s])?)\*(?!\w)|(^|\W)_([^_\s](?:[^_]*[^_\s])?)_(?!\w)/
 
 function inline(text, depth = 0) {
   const out = []
@@ -211,7 +212,8 @@ function inline(text, depth = 0) {
   while (rest) {
     const m = depth < 4 ? INLINE.exec(rest) : null
     if (!m) { out.push({ type: 'text', text: rest }); break }
-    if (m.index) out.push({ type: 'text', text: rest.slice(0, m.index) })
+    const before = rest.slice(0, m.index) + (m[7] || m[9] || '')
+    if (before) out.push({ type: 'text', text: before })
     if (m[1] !== undefined) out.push({ type: 'code', text: m[1] })
     else if (m[3] !== undefined) {
       const src = safeMedia(m[3])
@@ -220,7 +222,7 @@ function inline(text, depth = 0) {
       const href = safeLink(m[5])
       out.push(href ? { type: 'link', href, children: inline(m[4], depth + 1) } : { type: 'text', text: m[4] })
     } else if (m[6] !== undefined) out.push({ type: 'bold', children: inline(m[6], depth + 1) })
-    else out.push({ type: 'italic', children: inline(m[7] ?? m[8], depth + 1) })
+    else out.push({ type: 'italic', children: inline(m[8] ?? m[10], depth + 1) })
     rest = rest.slice(m.index + m[0].length)
   }
   return out

@@ -1,0 +1,76 @@
+name: iOS SDK
+
+# Builds and tests the chat for iOS apps (sdk_ios). It publishes nothing: Swift Package Manager reads a tag of this repository.
+# No secrets and no access to any ZipLogger: a stand-in server on the runner answers the app.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'sdk_ios/**'
+      - 'Package.swift'
+      - 'sdk_mobile/**'
+      - 'sdk_android/e2e/server.mjs'
+      - '.github/workflows/ios-sdk.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'sdk_ios/**'
+      - 'Package.swift'
+      - 'sdk_mobile/**'
+      - 'sdk_android/e2e/server.mjs'
+      - '.github/workflows/ios-sdk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-sdk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # One job, because Macs are scarce: whoever gets one does everything.
+  test:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tools
+        run: xcodebuild -version && swift --version && xcrun simctl list runtimes
+      - name: The web look's page is the one its sources make
+        run: node sdk_mobile/webview/build.mjs --check
+      - name: Test the core
+        run: |
+          node sdk_ios/e2e/server.mjs & server=$!
+          trap 'kill $server' EXIT
+          sleep 2
+          ZL_LIVE=1 swift test
+      - name: UI tests of the native look
+        if: always()
+        run: bash sdk_ios/e2e/run.sh
+        env:
+          LOOK: native
+          OUT: ${{ runner.temp }}/ios-sdk/native
+      - name: UI tests of the web look
+        if: always()
+        run: bash sdk_ios/e2e/run.sh
+        env:
+          LOOK: web
+          OUT: ${{ runner.temp }}/ios-sdk/web
+      - name: Build for devices
+        if: always()
+        run: xcodebuild build -scheme ZipLoggerChat -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGNING_ALLOWED=NO -quiet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-sdk
+          path: |
+            ${{ runner.temp }}/ios-sdk/*/shots
+            ${{ runner.temp }}/ios-sdk/*/*.log
+          if-no-files-found: ignore
+          retention-days: 7

@@ -11,6 +11,9 @@ const RETRY_MS = [2_000, 6_000]
 const read = (storage, key) => { try { return JSON.parse(storage?.getItem(key) || 'null') || {} } catch { return {} } }
 const write = (storage, key, value) => { try { storage?.setItem(key, JSON.stringify(value)); return true } catch { return false } }
 
+// By its place: Safari before 15.4 cannot count from the end.
+const newestOf = (messages) => messages?.[messages.length - 1]?.n
+
 export class Conversations {
   /**
    * @param {object} o
@@ -144,6 +147,8 @@ export class Conversations {
         this.soon(500)
         continue
       }
+      // Its answer was lost, and a look at the thread found it there.
+      if (!this.unsent.includes(m)) continue
       // Deleted by the team, or full: what the visitor wrote starts a new one.
       if ((r.status === 404 || r.status === 409) && !m.moved) {
         const [old, next] = [m.conversation, this.newId()]
@@ -181,6 +186,9 @@ export class Conversations {
     const t = this.threads.get(id) || { messages: [], more: false }
     const have = new Set(t.messages.map((m) => m.id))
     const fresh = messages.filter((m) => !have.has(m.id))
+    // Its own answer is late or lost, but there it is: not shown twice, and not sent again on the next page.
+    const there = new Set(messages.map((m) => m.id))
+    if (this.unsent.some((m) => there.has(m.id))) { this.unsent = this.unsent.filter((m) => !there.has(m.id)); this.keep() }
     if (fresh.length) t.messages = [...t.messages, ...fresh].sort((a, b) => a.n - b.n)
     this.threads.set(id, t)
     return fresh
@@ -252,10 +260,10 @@ export class Conversations {
     if (r.status === 404) { this.forget(id); this.changed(); return { ok: true } }
     if (!r.ok) return r
     const unread = this.rows.find((c) => c.id === id)?.unread || 0
-    const newest = t?.read ?? t?.messages.at(-1)?.n
+    const newest = t?.read ?? newestOf(t?.messages)
     const fresh = this.merge(id, r.data.messages)
     const now = this.threads.get(id)
-    if (!before) now.read = Math.max(now.read || 0, r.data.messages.at(-1)?.n || 0)
+    if (!before) now.read = Math.max(now.read || 0, newestOf(r.data.messages) || 0)
     if (before || whole) now.more = r.data.more
     this.rows = this.rows.map((c) => (c.id === id ? r.data.conversation : c))
     // What the list called unread was told of already; what was there before this page opened is not news.
