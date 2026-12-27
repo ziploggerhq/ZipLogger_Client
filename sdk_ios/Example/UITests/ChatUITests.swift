@@ -441,21 +441,6 @@ class ChatUITests: XCTestCase {
         shot("look-changed")
     }
 
-    func testTempNoPicture() {
-        launch()
-        open()
-        print("NOTE picture, froze \(ask("15961/freeze/render/0/90000", [:]))")
-        let start = Date()
-        shot("frozen")
-        print("NOTE picture, went on after \(Date().timeIntervalSince(start)) s")
-        RunLoop.current.run(until: Date().addingTimeInterval(max(1, 95 - Date().timeIntervalSince(start))))
-        shot("thawed")
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        print("NOTE picture, the end was reached, continueAfterFailure=\(continueAfterFailure)")
-        XCTAssertTrue(false, "THIS MUST FAIL: a real failure after a picture that did not come")
-        print("NOTE picture, WRONG: went on after a real failure")
-    }
-
     func testNoChatNoButton() {
         test("reset", ["enabled": false])
         launch()

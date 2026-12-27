@@ -3,7 +3,10 @@
 // 15960: the stand-in for ZipLogger, the same one the Android SDK is tested with.
 // 15961: a server that does not behave: every path answers with one kind of trouble.
 import { execFile } from 'node:child_process'
+import { readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { start } from '../../sdk_android/e2e/server.mjs'
 
 const zipLogger = await start(15960)
@@ -11,6 +14,7 @@ const zipLogger = await start(15960)
 zipLogger.maxRequestsPerSocket = 1
 
 const followed = []
+let pictures = 0
 createServer((req, res) => {
   req.resume()
   const json = { 'Content-Type': 'application/json' }
@@ -20,15 +24,14 @@ createServer((req, res) => {
     case 'appearance': execFile('xcrun', ['simctl', 'ui', process.env.ZL_SIMULATOR || 'booted', 'appearance', String(which)], (error) => { res.writeHead(error ? 500 : 200, json); res.end(JSON.stringify({ error: error?.message })) }); break
     // The simulator's text size, which a UI test cannot change itself: extra-small … large (as it comes) … accessibility-extra-extra-extra-large.
     case 'text-size': execFile('xcrun', ['simctl', 'ui', process.env.ZL_SIMULATOR || 'booted', 'content_size', String(which)], (error) => { res.writeHead(error ? 500 : 200, json); res.end(JSON.stringify({ error: error?.message })) }); break
-    // What is on the screen. Without it when the simulator does not answer.
-    case 'picture': execFile('xcrun', ['simctl', 'io', process.env.ZL_SIMULATOR || 'booted', 'screenshot', '--type=png', '-'], { encoding: 'buffer', maxBuffer: 64 << 20, timeout: 20_000, killSignal: 'SIGKILL' }, (error, png) => { res.writeHead(200, json); res.end(JSON.stringify(error ? { error: error.message } : { png: png.toString('base64') })) }); break
-    case 'freeze': {
-      const [, , , delay, ms] = new URL(req.url, 'http://x').pathname.split('/')
-      execFile('pgrep', ['-f', { app: 'Example.app/Example', back: 'usr/libexec/backboardd', render: 'SimRenderServer', spring: 'SpringBoard.app/SpringBoard' }[which]], (error, out) => {
-        const pids = String(out).trim().split('\n').filter(Boolean).map(Number)
-        const all = (signal) => pids.forEach((p) => { try { process.kill(p, signal) } catch (e) { console.log(String(e)) } })
-        setTimeout(() => all('SIGSTOP'), Number(delay)); setTimeout(() => all('SIGCONT'), Number(delay) + Number(ms))
-        res.writeHead(200, json); res.end(JSON.stringify({ pids: pids.length }))
+    // What is on the screen, or why there is no picture of it: a simulator that hangs does not answer.
+    case 'picture': {
+      const file = join(tmpdir(), `picture-${process.pid}-${++pictures}.png`)
+      execFile('xcrun', ['simctl', 'io', process.env.ZL_SIMULATOR || 'booted', 'screenshot', '--type=png', file], { timeout: 20_000, killSignal: 'SIGKILL' }, async (error) => {
+        const png = await readFile(file).catch(() => Buffer.alloc(0))
+        await rm(file, { force: true })
+        res.writeHead(200, json)
+        res.end(JSON.stringify(error || !png.length ? { error: error?.message ?? 'an empty picture' } : { png: png.toString('base64') }))
       })
       break
     }
