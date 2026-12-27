@@ -69,7 +69,7 @@ class ChatUITests: XCTestCase {
     private func launch(_ environment: [String: String] = [:], arguments: [String] = [], forget: Bool = true) {
         app = XCUIApplication()
         app.launchArguments = arguments
-        app.launchEnvironment = ["ZL_ENDPOINT": "http://localhost:15960", "ZL_KEY": "zk_sample", "ZL_LOOK": web ? "web" : "native", "ZL_FORGET": forget ? "1" : "0"].merging(environment) { _, new in new }
+        app.launchEnvironment = ["ZL_ENDPOINT": "http://localhost:15960", "ZL_KEY": "zk_sample", "ZL_LOOK": web ? "web" : "native", "ZL_FORGET": forget ? "1" : "0", "ZL_COUNT": "1"].merging(environment) { _, new in new }
         app.launch()
     }
 
@@ -77,6 +77,13 @@ class ChatUITests: XCTestCase {
         let help = app.buttons["help"]
         XCTAssertTrue(help.waitForExistence(timeout: 20))
         until("the chat is available") { help.isEnabled }
+        let before = help.value as? String ?? ""
+        help.tap()
+        if field.waitForExistence(timeout: 20) { return }
+        // A simulator that hangs can lose a tap. The app counts the ones that came: when this one did, the chat had to open.
+        guard help.exists, help.value as? String ?? "" == before, !app.buttons["zl-close"].exists else { return XCTFail(notOpen) }
+        print("NOTE a tap on Help never came to the app, tapping again")
+        shot("lost-tap")
         help.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 20), notOpen)
     }
@@ -116,7 +123,13 @@ class ChatUITests: XCTestCase {
     }
 
     private func shot(_ name: String) {
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        // A simulator that hangs gives no picture. That says nothing about the chat, and what comes after it still does.
+        let options = XCTExpectedFailure.Options()
+        options.isStrict = false
+        options.issueMatcher = { $0.compactDescription.contains("Failed to get screenshot") }
+        let picture = XCTExpectFailure("The simulator gave no picture", options: options) { () -> XCUIScreenshot? in XCUIScreen.main.screenshot() }
+        guard let picture else { print("NOTE no picture of \(name)"); return }
+        let a = XCTAttachment(screenshot: picture)
         a.name = "\(web ? "web" : "native")-\(name)"
         a.lifetime = .keepAlways
         add(a)
@@ -163,14 +176,8 @@ class ChatUITests: XCTestCase {
         test("answer", ["text": "Are you still there?"])
         until("the badge") { self.app.buttons["help"].label == "Help (1)" }
         shot("3-badge")
-        let before = app.buttons["help"].value as? String ?? ""
-        app.buttons["help"].tap()
-        let opened = field.waitForExistence(timeout: 20)
-        if opened { button("zl-close", "Close").tap(); until("closed") { self.app.buttons["help"].isHittable } }
-        let after = app.buttons["help"].value as? String ?? ""
-        print("NOTE opened=\(opened) after: \(after.dropFirst(before.count)) || before: \(before)")
-        guard opened else { return XCTFail("the second tap did not open the chat") }
-        return
+        open()
+        see("Are you still there?")
         button("zl-close", "Close").tap()
         until("the badge is gone") { self.app.buttons["help"].label == "Help" }
     }

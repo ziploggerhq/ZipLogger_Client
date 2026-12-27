@@ -1,5 +1,4 @@
 import UIKit
-import os
 import UserNotifications
 import ZipLoggerChat
 
@@ -8,6 +7,7 @@ final class HomeViewController: UIViewController {
     private let sign = UIButton(type: .system)
     private let notify = UIButton(type: .system)
     private let menu = UIButton(type: .system)
+    private var taps = 0
     private var user: String? {
         get { UserDefaults.standard.string(forKey: "user") }
         set { UserDefaults.standard.set(newValue, forKey: "user") }
@@ -21,19 +21,9 @@ final class HomeViewController: UIViewController {
         sign.accessibilityIdentifier = "sign"
         notify.setTitle("Allow notifications", for: .normal)
         help.addAction(UIAction { [weak self] _ in
-            let answer = ZipLoggerChat.shared.open(from: self, message: ProcessInfo.processInfo.environment["ZL_MESSAGE"])
-            self?.count("up,open=\(answer),isOpen=\(ZipLoggerChat.shared.isOpen),over=\(self?.navigationController?.presentedViewController != nil || self?.presentedViewController != nil)")
+            self?.countForTheTests()
+            ZipLoggerChat.shared.open(from: self, message: ProcessInfo.processInfo.environment["ZL_MESSAGE"])
         }, for: .touchUpInside)
-        for (event, name) in [(UIControl.Event.touchDown, "down"), (.touchCancel, "cancel"), (.touchUpOutside, "outside"), (.touchDragExit, "exit")] {
-            help.addAction(UIAction { [weak self] _ in self?.count(name) }, for: event)
-        }
-        beat = Date()
-        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
-            guard let self else { return }
-            let gap = Date().timeIntervalSince(self.beat)
-            if gap > 0.7 { self.count(String(format: "stall=%.1f", gap)) }
-            self.beat = Date()
-        } }
         sign.addAction(UIAction { [weak self] _ in self?.signInOrOut() }, for: .touchUpInside)
         notify.addAction(UIAction { [weak self] _ in self?.askForNotifications() }, for: .touchUpInside)
         menu.setTitle("Menu", for: .normal)
@@ -53,19 +43,18 @@ final class HomeViewController: UIViewController {
         show()
     }
 
-    private var beat = Date()
-    private var counted: [String] = []
-    private func count(_ what: String) {
-        counted.append(String(format: "%.2f ", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000)) + what)
-        help.accessibilityValue = counted.joined(separator: " | ")
-        Logger(subsystem: "dev.ziplogger.chat", category: "measure").notice("\(what, privacy: .public)")
-    }
-
     private func show() {
         let unread = ZipLoggerChat.shared.unread
         help.setTitle(unread > 0 ? "Help (\(unread))" : "Help", for: .normal)
         help.isEnabled = ZipLoggerChat.shared.isAvailable
         sign.setTitle(user == nil ? "Sign in" : "Sign out", for: .normal)
+    }
+
+    /// Whether a tap came here at all, or the simulator lost it.
+    private func countForTheTests() {
+        guard ProcessInfo.processInfo.environment["ZL_COUNT"] == "1" else { return }
+        taps += 1
+        help.accessibilityValue = "\(taps)"
     }
 
     private func showMenu() {
