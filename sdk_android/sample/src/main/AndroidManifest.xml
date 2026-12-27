@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+  <application
+      android:name=".SampleApp"
+      android:label="Chat sample"
+      android:icon="@android:drawable/sym_action_chat"
+      android:allowBackup="false"
+      android:supportsRtl="true"
+      android:theme="@android:style/Theme.DeviceDefault.DayNight"
+      tools:targetApi="29">
+    <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

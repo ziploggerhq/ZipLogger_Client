@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- Some phones paint every app dark by themselves. The chat has a dark look of its own. -->
+  <style name="ZipLoggerChat.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:forceDarkAllowed">false</item>
+  </style>
+  <style name="ZipLoggerChat.Dark" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:forceDarkAllowed">false</item>
+  </style>
+</resources>

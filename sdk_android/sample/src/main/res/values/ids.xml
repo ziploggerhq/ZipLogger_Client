@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item name="open" type="id" />
+  <item name="badge" type="id" />
+  <item name="user" type="id" />
+  <item name="sign_in" type="id" />
+  <item name="sign_out" type="id" />
+  <item name="look" type="id" />
+  <item name="state" type="id" />
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <item name="ziplogger_back" type="id" />
+  <item name="ziplogger_close" type="id" />
+  <item name="ziplogger_title" type="id" />
+  <item name="ziplogger_thread" type="id" />
+  <item name="ziplogger_list" type="id" />
+  <item name="ziplogger_new" type="id" />
+  <item name="ziplogger_older" type="id" />
+  <item name="ziplogger_retry" type="id" />
+  <item name="ziplogger_text" type="id" />
+  <item name="ziplogger_email" type="id" />
+  <item name="ziplogger_error" type="id" />
+  <item name="ziplogger_send" type="id" />
+</resources>
