@@ -33,8 +33,6 @@ jobs:
   test:
     runs-on: macos-26
     timeout-minutes: 90
-    # Temporary: three times.
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3] } }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,7 +68,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-sdk-${{ matrix.n }}
+          name: ios-sdk
           path: |
             ${{ runner.temp }}/ios-sdk/*/shots
             ${{ runner.temp }}/ios-sdk/*/*.log
