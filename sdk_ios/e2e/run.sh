@@ -27,7 +27,7 @@ esac
 [ -z "${ONLY:-}" ] || only=("-only-testing:UITests/$ONLY")
 [ -z "${TIMES:-}" ] || only+=(-test-iterations "$TIMES")
 status=0
-xcodebuild test -project ../Example/ZipLoggerChatExample.xcodeproj -scheme Example -destination "id=$UDID" -derivedDataPath "$OUT/build" \
+xcodebuild test -project ../Example/ZipLoggerChatExample.xcodeproj -scheme Example -destination "id=$UDID" -derivedDataPath "${BUILD:-$OUT/build}" \
   -resultBundlePath "$OUT/result.xcresult" ${only[@]+"${only[@]}"} > "$OUT/xcodebuild.log" 2>&1 || status=$?
 grep -E "error:|Test Case .*(passed|failed)|\*\* |^NOTE " "$OUT/xcodebuild.log" || true
 xcrun xcresulttool export attachments --path "$OUT/result.xcresult" --output-path "$OUT/shots" || echo "The screenshots are only in result.xcresult."

@@ -1,4 +1,5 @@
 import UIKit
+import os
 import UserNotifications
 import ZipLoggerChat
 
@@ -20,8 +21,19 @@ final class HomeViewController: UIViewController {
         sign.accessibilityIdentifier = "sign"
         notify.setTitle("Allow notifications", for: .normal)
         help.addAction(UIAction { [weak self] _ in
-            ZipLoggerChat.shared.open(from: self, message: ProcessInfo.processInfo.environment["ZL_MESSAGE"])
+            let answer = ZipLoggerChat.shared.open(from: self, message: ProcessInfo.processInfo.environment["ZL_MESSAGE"])
+            self?.count("up,open=\(answer),isOpen=\(ZipLoggerChat.shared.isOpen),over=\(self?.navigationController?.presentedViewController != nil || self?.presentedViewController != nil)")
         }, for: .touchUpInside)
+        for (event, name) in [(UIControl.Event.touchDown, "down"), (.touchCancel, "cancel"), (.touchUpOutside, "outside"), (.touchDragExit, "exit")] {
+            help.addAction(UIAction { [weak self] _ in self?.count(name) }, for: event)
+        }
+        beat = Date()
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
+            guard let self else { return }
+            let gap = Date().timeIntervalSince(self.beat)
+            if gap > 0.7 { self.count(String(format: "stall=%.1f", gap)) }
+            self.beat = Date()
+        } }
         sign.addAction(UIAction { [weak self] _ in self?.signInOrOut() }, for: .touchUpInside)
         notify.addAction(UIAction { [weak self] _ in self?.askForNotifications() }, for: .touchUpInside)
         menu.setTitle("Menu", for: .normal)
@@ -39,6 +51,14 @@ final class HomeViewController: UIViewController {
         ZipLoggerChat.shared.onAvailableChange { [weak self] _ in self?.show() }
         if user != nil { identify() }
         show()
+    }
+
+    private var beat = Date()
+    private var counted: [String] = []
+    private func count(_ what: String) {
+        counted.append(String(format: "%.2f ", Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 1000)) + what)
+        help.accessibilityValue = counted.joined(separator: " | ")
+        Logger(subsystem: "dev.ziplogger.chat", category: "measure").notice("\(what, privacy: .public)")
     }
 
     private func show() {

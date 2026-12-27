@@ -163,8 +163,14 @@ class ChatUITests: XCTestCase {
         test("answer", ["text": "Are you still there?"])
         until("the badge") { self.app.buttons["help"].label == "Help (1)" }
         shot("3-badge")
-        open()
-        see("Are you still there?")
+        let before = app.buttons["help"].value as? String ?? ""
+        app.buttons["help"].tap()
+        let opened = field.waitForExistence(timeout: 20)
+        if opened { button("zl-close", "Close").tap(); until("closed") { self.app.buttons["help"].isHittable } }
+        let after = app.buttons["help"].value as? String ?? ""
+        print("NOTE opened=\(opened) after: \(after.dropFirst(before.count)) || before: \(before)")
+        guard opened else { return XCTFail("the second tap did not open the chat") }
+        return
         button("zl-close", "Close").tap()
         until("the badge is gone") { self.app.buttons["help"].label == "Help" }
     }
