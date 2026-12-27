@@ -20,16 +20,8 @@ createServer((req, res) => {
     case 'appearance': execFile('xcrun', ['simctl', 'ui', process.env.ZL_SIMULATOR || 'booted', 'appearance', String(which)], (error) => { res.writeHead(error ? 500 : 200, json); res.end(JSON.stringify({ error: error?.message })) }); break
     // The simulator's text size, which a UI test cannot change itself: extra-small … large (as it comes) … accessibility-extra-extra-extra-large.
     case 'text-size': execFile('xcrun', ['simctl', 'ui', process.env.ZL_SIMULATOR || 'booted', 'content_size', String(which)], (error) => { res.writeHead(error ? 500 : 200, json); res.end(JSON.stringify({ error: error?.message })) }); break
-    case 'freeze': {
-      const [, , , delay, ms] = new URL(req.url, 'http://x').pathname.split('/')
-      execFile('pgrep', ['-f', { app: 'Example.app/Example', back: 'usr/libexec/backboardd', render: 'SimRenderServer', spring: 'SpringBoard.app/SpringBoard' }[which]], (error, out) => {
-        const pids = String(out).trim().split('\n').filter(Boolean).map(Number)
-        const all = (signal) => pids.forEach((p) => { try { process.kill(p, signal) } catch (e) { console.log(String(e)) } })
-        setTimeout(() => all('SIGSTOP'), Number(delay)); setTimeout(() => all('SIGCONT'), Number(delay) + Number(ms))
-        res.writeHead(200, json); res.end(JSON.stringify({ pids: pids.length }))
-      })
-      break
-    }
+    // What is on the screen. Without it when the simulator does not answer.
+    case 'picture': execFile('xcrun', ['simctl', 'io', process.env.ZL_SIMULATOR || 'booted', 'screenshot', '--type=png', '-'], { encoding: 'buffer', maxBuffer: 64 << 20, timeout: 20_000, killSignal: 'SIGKILL' }, (error, png) => { res.writeHead(200, json); res.end(JSON.stringify(error ? { error: error.message } : { png: png.toString('base64') })) }); break
     // With the key and the secret in it, a request that follows this hands them to somebody else.
     case 'redirect': res.writeHead(307, { Location: 'http://127.0.0.1:15961/followed' }); res.end(); break
     case 'followed': followed.push(req.method); res.writeHead(200, json); res.end('{}'); break

@@ -123,16 +123,10 @@ class ChatUITests: XCTestCase {
     }
 
     private func shot(_ name: String) {
-        // A simulator that hangs gives no picture. That says nothing about the chat, and what comes after it still does.
-        let options = XCTExpectedFailure.Options()
-        options.isStrict = false
-        options.issueMatcher = { $0.compactDescription.contains("Failed to get screenshot") }
-        // Else the test ends here, and passes without the rest of it.
-        continueAfterFailure = true
-        defer { continueAfterFailure = false }
-        let picture = XCTExpectFailure("The simulator gave no picture", options: options) { () -> XCUIScreenshot? in XCUIScreen.main.screenshot() }
-        guard let picture else { print("NOTE no picture of \(name)"); return }
-        let a = XCTAttachment(screenshot: picture)
+        // Taken from outside. When a simulator that hangs gives XCTest no picture, the test ends there, and with that failure expected it
+        // even passes without the rest of it.
+        guard let png = (ask("15961/picture", [:], 40)["png"] as? String).flatMap({ Data(base64Encoded: $0) }) else { print("NOTE no picture of \(name)"); return }
+        let a = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
         a.name = "\(web ? "web" : "native")-\(name)"
         a.lifetime = .keepAlways
         add(a)
@@ -446,23 +440,6 @@ class ChatUITests: XCTestCase {
         until("the draft") { other.value as? String == "not finished" }
         shot("look-changed")
     }
-
-    func testTempNoPicture() {
-        launch()
-        open()
-        print("NOTE picture, froze \(ask("15961/freeze/render/0/90000", [:]))")
-        let start = Date()
-        shot("frozen")
-        print("NOTE picture, went on after \(Date().timeIntervalSince(start)) s")
-        RunLoop.current.run(until: Date().addingTimeInterval(max(1, 95 - Date().timeIntervalSince(start))))
-        shot("thawed")
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        print("NOTE picture, the end was reached, continueAfterFailure=\(continueAfterFailure)")
-        XCTAssertTrue(false, "THIS MUST FAIL: a real failure after a picture that did not come")
-        print("NOTE picture, WRONG: went on after a real failure")
-    }
-    func testTempLostTap() { launch(["ZL_LOSE": "tap"]); open(); see("Hi! How can we help?"); print("NOTE lost tap, opened by the second one") }
-    func testTempSwallowed() { launch(["ZL_LOSE": "open"]); open(); print("NOTE WRONG: opened though the app did not open it") }
 
     func testNoChatNoButton() {
         test("reset", ["enabled": false])
