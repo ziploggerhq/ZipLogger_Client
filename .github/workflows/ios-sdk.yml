@@ -29,6 +29,38 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Temporary: what a simulator that hangs does to a tap and to a picture.
+  freeze:
+    runs-on: macos-26
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [app back, render spring]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          for who in ${{ matrix.part }}; do
+            echo "=== $who"
+            TEST_RUNNER_ZL_FREEZE=$who LOOK=native ONLY=NativeUITests/testFrozen OUT="$RUNNER_TEMP/ios-sdk/$who" bash sdk_ios/e2e/run.sh || true
+          done
+          if [ "${{ matrix.part }}" = "render spring" ]; then
+            TEST_RUNNER_ZL_FREEZE=render LOOK=native ONLY=NativeUITests/testNoPicture OUT="$RUNNER_TEMP/ios-sdk/picture" bash sdk_ios/e2e/run.sh || true
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: freeze-${{ strategy.job-index }}
+          path: |
+            ${{ runner.temp }}/ios-sdk/*/shots
+            ${{ runner.temp }}/ios-sdk/*/*.log
+          if-no-files-found: ignore
+          retention-days: 3
   # One job, because Macs are scarce: whoever gets one does everything.
   test:
     runs-on: macos-26

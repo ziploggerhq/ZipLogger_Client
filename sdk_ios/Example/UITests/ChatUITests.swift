@@ -444,6 +444,42 @@ class ChatUITests: XCTestCase {
         shot("look-changed")
     }
 
+    func testFrozen() throws {
+        guard let who = ProcessInfo.processInfo.environment["ZL_FREEZE"] else { throw XCTSkip("only when asked for") }
+        launch(["ZL_NOTE": "1"])
+        open()
+        button("zl-close", "Close").tap()
+        let help = app.buttons["help"]
+        until("closed") { help.isHittable }
+        for (delay, ms) in [(0, 0), (100, 4_000), (400, 4_000), (700, 4_000), (1_000, 4_000), (100, 10_000), (500, 10_000), (900, 10_000)] {
+            for press in [0.1, 0.8] {
+                let title = { self.app.navigationBars.firstMatch.identifier }
+                let before = title(), count = help.value as? String ?? ""
+                let middle = help.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                let froze = ms == 0 ? [:] : ask("15961/freeze/\(who)/\(delay)/\(ms)", [:])
+                let start = Date()
+                if press < 0.5 { middle.tap() } else { middle.press(forDuration: press) }
+                let took = Date().timeIntervalSince(start)
+                let opened = field.waitForExistence(timeout: 14)
+                if opened { button("zl-close", "Close").tap(); _ = help.waitForExistence(timeout: 10); until("closed") { help.isHittable } }
+                print("NOTE \(who) delay=\(delay) for=\(ms) press=\(press) took=\(String(format: "%.1f", took)) pids=\(froze["pids"] ?? "-") opened=\(opened) count=\(count)->\(help.value as? String ?? "") events:\(title().dropFirst(before == "Example" ? 0 : before.count))")
+            }
+        }
+    }
+
+    func testNoPicture() throws {
+        guard ProcessInfo.processInfo.environment["ZL_FREEZE"] != nil else { throw XCTSkip("only when asked for") }
+        launch()
+        open()
+        print("NOTE picture, froze \(ask("15961/freeze/render/0/90000", [:]))")
+        let start = Date()
+        shot("frozen")
+        print("NOTE picture, went on after \(Date().timeIntervalSince(start)) s")
+        RunLoop.current.run(until: Date().addingTimeInterval(max(1, 95 - Date().timeIntervalSince(start))))
+        shot("thawed")
+        XCTAssertTrue(field.exists)
+    }
+
     func testNoChatNoButton() {
         test("reset", ["enabled": false])
         launch()

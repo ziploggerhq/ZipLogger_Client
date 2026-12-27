@@ -24,6 +24,9 @@ final class HomeViewController: UIViewController {
             self?.countForTheTests()
             ZipLoggerChat.shared.open(from: self, message: ProcessInfo.processInfo.environment["ZL_MESSAGE"])
         }, for: .touchUpInside)
+        for (event, name) in [(UIControl.Event.touchDown, "down"), (.touchCancel, "cancel"), (.touchUpOutside, "outside"), (.touchUpInside, "up"), (.touchDragExit, "exit")] {
+            help.addAction(UIAction { [weak self] _ in self?.note(name) }, for: event)
+        }
         sign.addAction(UIAction { [weak self] _ in self?.signInOrOut() }, for: .touchUpInside)
         notify.addAction(UIAction { [weak self] _ in self?.askForNotifications() }, for: .touchUpInside)
         menu.setTitle("Menu", for: .normal)
@@ -48,6 +51,13 @@ final class HomeViewController: UIViewController {
         help.setTitle(unread > 0 ? "Help (\(unread))" : "Help", for: .normal)
         help.isEnabled = ZipLoggerChat.shared.isAvailable
         sign.setTitle(user == nil ? "Sign in" : "Sign out", for: .normal)
+    }
+
+    private var noted = ""
+    private func note(_ what: String) {
+        guard ProcessInfo.processInfo.environment["ZL_NOTE"] == "1" else { return }
+        noted += " " + what
+        title = noted
     }
 
     /// Whether a tap came here at all, or the simulator lost it.
