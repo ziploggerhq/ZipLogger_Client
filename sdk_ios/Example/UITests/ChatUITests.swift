@@ -69,7 +69,7 @@ class ChatUITests: XCTestCase {
     private func launch(_ environment: [String: String] = [:], arguments: [String] = [], forget: Bool = true) {
         app = XCUIApplication()
         app.launchArguments = arguments
-        app.launchEnvironment = ["ZL_ENDPOINT": "http://localhost:15960", "ZL_KEY": "zk_sample", "ZL_LOOK": web ? "web" : "native", "ZL_FORGET": forget ? "1" : "0"].merging(environment) { _, new in new }
+        app.launchEnvironment = ["ZL_ENDPOINT": "http://localhost:15960", "ZL_KEY": "zk_sample", "ZL_LOOK": web ? "web" : "native", "ZL_FORGET": forget ? "1" : "0", "ZL_COUNT": "1"].merging(environment) { _, new in new }
         app.launch()
     }
 
@@ -77,6 +77,13 @@ class ChatUITests: XCTestCase {
         let help = app.buttons["help"]
         XCTAssertTrue(help.waitForExistence(timeout: 20))
         until("the chat is available") { help.isEnabled }
+        let before = help.value as? String ?? ""
+        help.tap()
+        if field.waitForExistence(timeout: 20) { return }
+        // A simulator that hangs can lose a tap. The app counts the ones that came: when this one did, the chat had to open.
+        guard help.exists, help.value as? String ?? "" == before, !app.buttons["zl-close"].exists else { return XCTFail(notOpen) }
+        print("NOTE a tap on Help never came to the app, tapping again")
+        shot("lost-tap")
         help.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 20), notOpen)
     }
@@ -116,7 +123,10 @@ class ChatUITests: XCTestCase {
     }
 
     private func shot(_ name: String) {
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        // Taken from outside. When a simulator that hangs gives XCTest no picture, the test ends there, and with that failure expected it
+        // even passes without the rest of it.
+        guard let png = (ask("15961/picture", [:], 40)["png"] as? String).flatMap({ Data(base64Encoded: $0) }) else { print("NOTE no picture of \(name)"); return }
+        let a = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
         a.name = "\(web ? "web" : "native")-\(name)"
         a.lifetime = .keepAlways
         add(a)

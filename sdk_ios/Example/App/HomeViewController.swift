@@ -7,6 +7,7 @@ final class HomeViewController: UIViewController {
     private let sign = UIButton(type: .system)
     private let notify = UIButton(type: .system)
     private let menu = UIButton(type: .system)
+    private var taps = 0
     private var user: String? {
         get { UserDefaults.standard.string(forKey: "user") }
         set { UserDefaults.standard.set(newValue, forKey: "user") }
@@ -20,6 +21,7 @@ final class HomeViewController: UIViewController {
         sign.accessibilityIdentifier = "sign"
         notify.setTitle("Allow notifications", for: .normal)
         help.addAction(UIAction { [weak self] _ in
+            self?.countForTheTests()
             ZipLoggerChat.shared.open(from: self, message: ProcessInfo.processInfo.environment["ZL_MESSAGE"])
         }, for: .touchUpInside)
         sign.addAction(UIAction { [weak self] _ in self?.signInOrOut() }, for: .touchUpInside)
@@ -46,6 +48,13 @@ final class HomeViewController: UIViewController {
         help.setTitle(unread > 0 ? "Help (\(unread))" : "Help", for: .normal)
         help.isEnabled = ZipLoggerChat.shared.isAvailable
         sign.setTitle(user == nil ? "Sign in" : "Sign out", for: .normal)
+    }
+
+    /// Whether a tap came here at all, or the simulator lost it.
+    private func countForTheTests() {
+        guard ProcessInfo.processInfo.environment["ZL_COUNT"] == "1" else { return }
+        taps += 1
+        help.accessibilityValue = "\(taps)"
     }
 
     private func showMenu() {
