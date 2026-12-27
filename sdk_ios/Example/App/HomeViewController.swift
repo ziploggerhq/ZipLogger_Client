@@ -8,6 +8,7 @@ final class HomeViewController: UIViewController {
     private let notify = UIButton(type: .system)
     private let menu = UIButton(type: .system)
     private var taps = 0
+    private var lost = false
     private var user: String? {
         get { UserDefaults.standard.string(forKey: "user") }
         set { UserDefaults.standard.set(newValue, forKey: "user") }
@@ -21,7 +22,10 @@ final class HomeViewController: UIViewController {
         sign.accessibilityIdentifier = "sign"
         notify.setTitle("Allow notifications", for: .normal)
         help.addAction(UIAction { [weak self] _ in
+            let lose = ProcessInfo.processInfo.environment["ZL_LOSE"]
+            if lose == "tap", self?.lost == false { self?.lost = true; return }
             self?.countForTheTests()
+            if lose == "open" { return }
             ZipLoggerChat.shared.open(from: self, message: ProcessInfo.processInfo.environment["ZL_MESSAGE"])
         }, for: .touchUpInside)
         sign.addAction(UIAction { [weak self] _ in self?.signInOrOut() }, for: .touchUpInside)
