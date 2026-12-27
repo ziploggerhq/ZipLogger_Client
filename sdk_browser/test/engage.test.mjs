@@ -1,6 +1,7 @@
 // Engage's decisions and its outbox (engage/rules.js, engage/outbox.js). What appears on a page is checked in a real browser.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { answerProblem, askedQuestions, bubblesOf, eventMatches, linked, mayShow, onPage, pageMatches, parseMarkdown, safeLink, safeMedia, videoOf } from '../engage/rules.js'
 import { Conversations } from '../engage/conversations.js'
 import { Outbox } from '../engage/outbox.js'
@@ -12,6 +13,19 @@ test('only addresses that cannot run code are links', () => {
     assert.equal(safeLink(bad), null, String(bad))
   assert.equal(safeMedia('http://a.example/x.png'), null)
   assert.equal(safeMedia('data:image/svg+xml,<svg onload=alert(1)>'), null)
+})
+
+test('no file has a lookbehind: Safari before 16.4 refuses the whole file, and the bundle of the site with it', () => {
+  const root = new URL('../', import.meta.url)
+  const files = readdirSync(root, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.js') && !f.includes('node_modules/'))
+  assert.ok(files.includes('engage/rules.js'))
+  for (const f of files) assert.doesNotMatch(readFileSync(new URL(f, root), 'utf8'), /\(\?<[=!]/, f)
+})
+
+test('what stands before *these* and _these_ stays', () => {
+  const flat = (text) => parseMarkdown(text)[0].children.map((c) => (c.type === 'italic' ? `<${c.children[0].text}>` : c.text)).join('|')
+  assert.equal(flat('an *a* (_b_) *c*, _d_'), 'an |<a>| (|<b>|) |<c>|, |<d>')
+  assert.equal(flat('*a* x_b_ y*c*'), '<a>| x_b_ y*c*')
 })
 
 test('videos: files, and only the known players with a clean id', () => {
