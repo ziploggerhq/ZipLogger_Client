@@ -132,4 +132,3 @@ private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Senda
 
     package func close() { transport.close() }
 }
-

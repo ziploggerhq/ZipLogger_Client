@@ -13,12 +13,14 @@ verified against the live registries, not assumed.
 | `npm-v1.2.3` | npm only — `ziplogger` (sdk_node) and `@ziplogger/browser` (sdk_browser) |
 | `pypi-v1.2.3` | PyPI only — `ziplogger` |
 | `maven-v1.2.3` | Maven Central only — `dev.ziplogger:ziplogger` |
+| `android-v1.2.3` | Maven Central only — `dev.ziplogger:ziplogger-chat-android` |
 | `gem-v1.2.3` | RubyGems only — `ziplogger`. **Not on `v*` yet** — see RubyGems below |
 | `packagist-v1.2.3` | Nothing to upload; proves the tag installs. Packagist itself still needs the one-time submission below |
 | `sdk_go/v1.2.3` | Nothing to upload; the Go module proxy reads git tags directly |
+| `1.2.3` (no `v`) | Releases the chat for iOS apps, `ZipLoggerChat`. Starts no job; see iOS below |
 
 Each package's version comes from its own manifest (`package.json`, `pyproject.toml`, `pom.xml`,
-`*.gemspec`), not from the tag — the tag only decides which jobs run. A job whose manifest version
+`*.gemspec`, `sdk_android/chat/build.gradle.kts`), not from the tag — the tag only decides which jobs run. A job whose manifest version
 is already on the registry skips itself rather than failing (npm and PyPI do this via their own
 tooling; Maven does it by checking the public `repo1.maven.org` mirror first, since the plugin has
 no such flag and a Central release is immutable). That is what makes `git tag v1.2.3 && git push
@@ -34,6 +36,8 @@ Verified against the registries directly, not from the workflow's last green run
 | Go proxy | `github.com/ziploggerhq/ZipLogger_Client/sdk_go` | **live** (nothing to set up; tags are the release) |
 | PyPI | `ziplogger` | **live** |
 | Maven Central | `dev.ziplogger:ziplogger` | **live** |
+| Maven Central | `dev.ziplogger:ziplogger-chat-android` | from the first `android-v*` tag |
+| Swift Package Manager | `ZipLoggerChat`, from this repository | from the tag `0.7.0` |
 | Packagist | `ziplogger/ziplogger` | **not submitted** — `packagist.org/packages/ziplogger/ziplogger` is a 404 |
 | RubyGems | `ziplogger` | **not submitted** — no Trusted Publisher configured |
 
@@ -55,6 +59,23 @@ A publish that fails with `E404` on the `PUT`, or `ENEEDAUTH`, means the trust a
 this repo, file name or package. The old `NPM_TOKEN` secret is no longer read. Once a trusted publish
 has worked, set each package's **Publishing access** to *Require two-factor authentication and
 disallow tokens*, and delete the secret and the npm token behind it.
+
+## iOS: the tag is the release
+
+Swift Package Manager has no registry to upload to. Xcode clones this repository and reads its version tags, `1.2.3` and `v1.2.3`
+alike, so **every such tag is also a release of the iOS package**, `v*` ones included. Before tagging:
+
+- the *iOS SDK* workflow is green on that commit;
+- the number is higher than every earlier `1.2.3` and `v1.2.3` tag, and exists in only one of the two forms.
+
+The first version is `0.7.0`, because `v0.6.0` was already taken by the other SDKs. A tag that apps use must never be moved: Xcode
+remembers the commit and refuses another one.
+
+## Android
+
+`android-v*` builds, tests, signs and uploads `sdk_android/chat` with the same four `MAVEN_*` secrets as the Java SDK. To see what would
+be sent: `./gradlew :chat:centralBundle` in `sdk_android`. The tests on an emulator (`sdk_android/README.md`) do not run in the workflow:
+run them before tagging.
 
 ## RubyGems: one-time setup
 

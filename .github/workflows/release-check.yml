@@ -1,0 +1,66 @@
+name: Release check (temporary)
+on: { push: { branches: [mobile-chat] } }
+permissions: { contents: read }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: sdk_android } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: 'temurin' }
+      - run: ls -l central.sh gradlew && sed -n 's/^version = "\(.*\)"$/\1/p' chat/build.gradle.kts
+      - run: ./gradlew --console=plain :chat:testReleaseUnitTest :chat:lintRelease
+      - name: Build and sign, with a key made here
+        run: |
+          printf 'Key-Type: RSA\nKey-Length: 3072\nName-Real: Throwaway\nName-Email: t@example.invalid\nExpire-Date: 1d\nPassphrase: pp\n%%commit\n' > /tmp/gen
+          gpg --batch --gen-key /tmp/gen
+          export MAVEN_GPG_KEY="$(gpg --batch --pinentry-mode loopback --passphrase pp --armor --export-secret-keys Throwaway)" MAVEN_GPG_PASSPHRASE=pp
+          ./gradlew --console=plain :chat:centralBundle
+          mkdir /tmp/b && cd /tmp/b && unzip -q "$GITHUB_WORKSPACE"/sdk_android/chat/build/central/*.zip && cd dev/ziplogger/*/*
+          ls; for f in *.asc; do gpg --verify "$f" "${f%.asc}" 2>&1 | grep Good; done
+      - name: The upload, to a stand-in
+        run: |
+          node central-fake.mjs 18900 PENDING,VALIDATING,500,PUBLISHING,PUBLISHED & sleep 1
+          CENTRAL_API=http://127.0.0.1:18900 CENTRAL_WAIT=1 MAVEN_USERNAME=u MAVEN_PASSWORD=p bash central.sh chat/build/central/*.zip
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: npm install -g npm@^11.5.1 && npm test && npm publish --dry-run --access public
+        working-directory: sdk_browser
+  customer-ios:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: An app that adds the package by its version
+        run: |
+          git -c user.name=t -c user.email=t@example.invalid tag 0.7.0; git tag | grep -E '^v?[0-9]' | tr '\n' ' '
+          mkdir -p /tmp/app/Sources/App && cd /tmp/app
+          cat > Package.swift <<P
+          // swift-tools-version:5.9
+          import PackageDescription
+          let package = Package(name: "App", platforms: [.iOS(.v15)], products: [.library(name: "App", targets: ["App"])],
+            dependencies: [.package(url: "file://$GITHUB_WORKSPACE", from: "0.7.0")],
+            targets: [.target(name: "App", dependencies: [.product(name: "ZipLoggerChat", package: "ZipLogger_Client")])])
+          P
+          cat > Sources/App/App.swift <<P
+          import UIKit
+          import ZipLoggerChat
+          @MainActor public func go(_ v: UIViewController) {
+            ZipLoggerChat.shared.start(apiKey: "zk_x", options: ZipLoggerChatOptions(look: .web, labels: ["writeMessage": "Ask"]))
+            ZipLoggerChat.shared.identify("u", userHash: "h", name: "Dana", email: "dana@example.com")
+            _ = ZipLoggerChat.shared.onUnreadChange { _ in }
+            _ = ZipLoggerChat.shared.open(from: v)
+          }
+          P
+          for d in 'generic/platform=iOS' 'generic/platform=iOS Simulator'; do
+            xcodebuild build -scheme App -destination "$d" -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO -quiet
+          done
+          cat Package.resolved 2>/dev/null || find . -name Package.resolved -exec cat {} +
+          find /tmp/dd/Build/Products -name chat.html -o -name PrivacyInfo.xcprivacy

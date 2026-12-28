@@ -5,6 +5,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 plugins {
     id("com.android.library")
     `maven-publish`
+    signing
 }
 
 group = "dev.ziplogger"
@@ -36,7 +37,7 @@ android {
         // For NullsTest: Android's own classes do nothing there instead of throwing.
         unitTests.isReturnDefaultValues = true
     }
-    publishing { singleVariant("release") { withSourcesJar() } }
+    publishing { singleVariant("release") { withSourcesJar(); withJavadocJar() } }
 }
 
 kotlin {
@@ -90,6 +91,28 @@ publishing {
             }
         }
     }
-    // To look at what would be published: gradlew :chat:publishReleasePublicationToCheckRepository, then build/repository.
+    // Nothing leaves this machine: a folder to look at, and what centralBundle packs.
     repositories { maven { name = "check"; url = uri(layout.buildDirectory.dir("repository")) } }
+}
+
+// Maven Central takes only signed files. Without a key, which is everywhere but in .github/workflows/publish.yml, nothing is signed.
+signing {
+    val key = providers.environmentVariable("MAVEN_GPG_KEY").orNull
+    if (!key.isNullOrBlank()) {
+        useInMemoryPgpKeys(key, providers.environmentVariable("MAVEN_GPG_PASSPHRASE").orNull ?: "")
+        sign(publishing.publications["release"])
+    }
+}
+
+val emptyRepository = tasks.register<Delete>("emptyRepository") { delete(layout.buildDirectory.dir("repository")) }
+tasks.withType<PublishToMavenRepository>().configureEach { dependsOn(emptyRepository) }
+
+// The file that Maven Central's portal takes: build/central/ziplogger-chat-android-<version>.zip. It uploads nothing.
+tasks.register<Zip>("centralBundle") {
+    dependsOn("publishReleasePublicationToCheckRepository")
+    from(layout.buildDirectory.dir("repository"))
+    // Central makes the metadata itself, and wants no checksums of signatures.
+    exclude("**/maven-metadata*", "**/*.asc.*")
+    archiveFileName = "ziplogger-chat-android-$version.zip"
+    destinationDirectory = layout.buildDirectory.dir("central")
 }

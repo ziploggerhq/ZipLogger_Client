@@ -1,13 +1,15 @@
 name: Publish SDKs
 
 # Publishes whichever SDKs a tag asks for. Tag formats:
-#   v0.3.3            -> publish every registry (npm x2, PyPI, Maven Central)
+#   v0.3.3            -> publish every registry (npm x2, PyPI, Maven Central x2)
 #   npm-v0.3.3        -> npm only          (ziplogger + @ziplogger/browser)
 #   pypi-v0.3.3       -> PyPI only         (ziplogger)
 #   maven-v0.3.3      -> Maven Central only (dev.ziplogger:ziplogger)
+#   android-v0.1.0    -> Maven Central only (dev.ziplogger:ziplogger-chat-android)
 #   gem-v0.4.0        -> RubyGems only      (ziplogger)
 #   packagist-v0.4.0  -> PHP only; nothing to upload, Packagist reads the tag from this repo
 #   sdk_go/v0.3.3     -> Go module tag; nothing to publish, the proxy reads the repo
+#   0.7.0             -> the chat for iOS apps. Starts nothing here: Swift Package Manager reads the tag. A v0.7.0 is the same to it.
 #
 # Secrets required (repository settings -> Secrets and variables -> Actions):
 #   MAVEN_CENTRAL_USERNAME Sonatype Central portal token username
@@ -19,7 +21,7 @@ name: Publish SDKs
 
 on:
   push:
-    tags: ['v*', 'npm-v*', 'pypi-v*', 'maven-v*', 'gem-v*', 'sdk_go/v*', 'packagist-v*']
+    tags: ['v*', 'npm-v*', 'pypi-v*', 'maven-v*', 'android-v*', 'gem-v*', 'sdk_go/v*', 'packagist-v*']
   workflow_dispatch:
 
 jobs:
@@ -172,6 +174,51 @@ jobs:
           MAVEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+
+  android:
+    if: startsWith(github.ref_name, 'v') || startsWith(github.ref_name, 'android-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: sdk_android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      # The same reasoning as in the maven job above.
+      - name: Check whether this version is already on Maven Central
+        id: check
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' chat/build.gradle.kts)
+          [ -n "$version" ] || { echo "There is no version in chat/build.gradle.kts"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          url="https://repo1.maven.org/maven2/dev/ziplogger/ziplogger-chat-android/$version/ziplogger-chat-android-$version.pom"
+          if curl -sS -o /dev/null -w '%{http_code}' "$url" | grep -q '^200$'; then
+            echo "dev.ziplogger:ziplogger-chat-android:$version is already on Maven Central — nothing to publish."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      # The tests on an emulator (sdk_android/e2e) are run by hand before a release.
+      - name: Test
+        run: ./gradlew --console=plain :chat:testReleaseUnitTest :chat:lintRelease
+      - name: Build and sign
+        if: steps.check.outputs.exists != 'true'
+        run: ./gradlew --console=plain :chat:centralBundle
+        env:
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+      - name: Publish to Maven Central
+        if: steps.check.outputs.exists != 'true'
+        run: bash central.sh "chat/build/central/ziplogger-chat-android-${{ steps.check.outputs.version }}.zip"
+        env:
+          MAVEN_USERNAME: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
 
   go:
     # Nothing to upload: the Go module proxy serves straight from this public repo.

@@ -12,8 +12,7 @@ Both use the same conversations, so changing the look loses nothing, not even a 
 
 ## Install
 
-> Not on Maven Central yet. Until then, build it from this folder: `./gradlew :chat:publishToMavenLocal`, and add `mavenLocal()` to the
-> repositories of your app.
+From Maven Central:
 
 ```kotlin
 dependencies { implementation("dev.ziplogger:ziplogger-chat-android:0.1.0") }
@@ -168,8 +167,8 @@ node e2e/run.mjs                      # all of it, or: node e2e/run.mjs "native:
 ./gradlew :sample:assembleMinified    # the same after R8
 node e2e/run.mjs --apk sample/build/outputs/apk/minified/sample-minified.apk
 
-./gradlew :chat:publishReleasePublicationToCheckRepository    # what would be published, in chat/build/repository
+./gradlew :chat:centralBundle         # what a release sends to Maven Central, unsigned: chat/build/repository, and packed in chat/build/central
 ```
 
 `run.mjs` erases the data of the sample app and changes settings of the emulator (animations, text and display size, language, accessibility service).
-To try the sample by hand: `node e2e/server.mjs`, then start the app.
+A release is a tag: [PUBLISHING.md](../PUBLISHING.md). To try the sample by hand: `node e2e/server.mjs`, then start the app.
