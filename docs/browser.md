@@ -256,7 +256,7 @@ export class ZipLoggerErrorHandler implements ErrorHandler {
 
 ZipLogger Engage shows content your team makes in the dashboard inside your product: messages, product tours, onboarding
 checklists, surveys, NPS, announcements, a changelog, a feedback form and browser push notifications. It needs
-`@ziplogger/browser` 0.14.0 or later, and Engage switched on for your workspace. A site that does not import it does not load it. Messages in the chat format need 0.15.0; an older version shows them as a plain card without the sender. The two-way chat needs 0.16.0. Images that are links, and placements that show one thing at a time, need 0.17.0.
+`@ziplogger/browser` 0.14.0 or later, and Engage switched on for your workspace. A site that does not import it does not load it. Messages in the chat format need 0.15.0; an older version shows them as a plain card without the sender. The two-way chat needs 0.16.0. Images that are links, placements that show one thing at a time, and the arrows, highlights, gradients, fonts and movement of a look need 0.17.0; an older version shows a look's colours, corners and width.
 
 ```js
 import { attachEngage } from '@ziplogger/browser/engage'
@@ -291,6 +291,9 @@ engage.on('*', (detail, type) => console.log(type, detail))
 ```
 
 It shows one thing at a time, by priority; the next one comes when that is closed. An app may draw the element later or again: the content follows.
+
+**Looks.** How it all looks is chosen in the dashboard, for the workspace or for one tour or message: nothing to add to your code. Text
+can use your site's own font. Visitors who asked their device for less motion see no movement.
 
 **Signed users.** A browser can claim any user id. To prevent it, create the identity secret under Engage, Settings, compute
 `HMAC-SHA256(secret, user id)` in lower-case hex on your server, pass it as `userHash`, and turn on "Require signed user IDs".
