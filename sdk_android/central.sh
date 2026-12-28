@@ -6,8 +6,8 @@ set -euo pipefail
 bundle=$1
 api=${CENTRAL_API:-https://central.sonatype.com/api/v1/publisher}
 [ -s "$bundle" ] || { echo "$bundle is not there"; exit 1; }
-# Central refuses unsigned files, but only after the upload.
-unzip -l "$bundle" | grep -q '\.aar\.asc$' || { echo "$bundle is not signed: MAVEN_GPG_KEY was not set"; exit 1; }
+# Central refuses unsigned files, but only after the upload. Not grep -q: it leaves early, and unzip fails for that.
+unzip -l "$bundle" | grep '\.aar\.asc$' > /dev/null || { echo "$bundle is not signed: MAVEN_GPG_KEY was not set"; exit 1; }
 
 token=$(printf '%s:%s' "$MAVEN_USERNAME" "$MAVEN_PASSWORD" | base64 | tr -d '\n')
 if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::add-mask::$token"; fi

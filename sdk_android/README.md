@@ -18,7 +18,7 @@ From Maven Central:
 dependencies { implementation("dev.ziplogger:ziplogger-chat-android:0.1.0") }
 ```
 
-Your app has to compile against API 34 or later (`compileSdk`). The package brings its own rules for R8 and needs only the
+Your app has to compile against API 34 or later (`compileSdk`), and with Kotlin 2.0 or later if it is written in Kotlin. The package brings its own rules for R8 and needs only the
 `INTERNET` permission, which it declares itself.
 
 ## Start

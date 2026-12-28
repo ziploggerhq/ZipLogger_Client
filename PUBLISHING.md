@@ -9,22 +9,22 @@ verified against the live registries, not assumed.
 
 | Tag | Publishes |
 |---|---|
-| `v1.2.3` | Every registry that has its setup done: today, npm only (see below) |
+| `v1.2.3` | Every registry but RubyGems: npm, PyPI, Maven Central (Java and the Android chat). It is also a release of the iOS chat, see iOS below |
 | `npm-v1.2.3` | npm only — `ziplogger` (sdk_node) and `@ziplogger/browser` (sdk_browser) |
 | `pypi-v1.2.3` | PyPI only — `ziplogger` |
 | `maven-v1.2.3` | Maven Central only — `dev.ziplogger:ziplogger` |
 | `android-v1.2.3` | Maven Central only — `dev.ziplogger:ziplogger-chat-android` |
 | `gem-v1.2.3` | RubyGems only — `ziplogger`. **Not on `v*` yet** — see RubyGems below |
-| `packagist-v1.2.3` | Nothing to upload; proves the tag installs. Packagist itself still needs the one-time submission below |
+| `packagist-v1.2.3` | Nothing to upload; proves the tag installs. Packagist reads `ziploggerhq/ziplogger-php`, not this repository |
 | `sdk_go/v1.2.3` | Nothing to upload; the Go module proxy reads git tags directly |
 | `1.2.3` (no `v`) | Releases the chat for iOS apps, `ZipLoggerChat`. Starts no job; see iOS below |
 
 Each package's version comes from its own manifest (`package.json`, `pyproject.toml`, `pom.xml`,
-`*.gemspec`, `sdk_android/chat/build.gradle.kts`), not from the tag — the tag only decides which jobs run. A job whose manifest version
+`*.gemspec`, `sdk_android/chat/build.gradle.kts`), not from the tag — the tag only decides which jobs run. The one exception is iOS, where the tag is the version. A job whose manifest version
 is already on the registry skips itself rather than failing (npm and PyPI do this via their own
 tooling; Maven does it by checking the public `repo1.maven.org` mirror first, since the plugin has
-no such flag and a Central release is immutable). That is what makes `git tag v1.2.3 && git push
---tags` a safe thing to run when only one SDK actually changed.
+no such flag and a Central release is immutable). So a shared `v1.2.3` tag uploads only what is new, but
+it always reaches iOS apps: when only one SDK changed, use the tag of its registry.
 
 ## What's actually live today
 
@@ -38,8 +38,8 @@ Verified against the registries directly, not from the workflow's last green run
 | Maven Central | `dev.ziplogger:ziplogger` | **live** |
 | Maven Central | `dev.ziplogger:ziplogger-chat-android` | from the first `android-v*` tag |
 | Swift Package Manager | `ZipLoggerChat`, from this repository | from the tag `0.7.0` |
-| Packagist | `ziplogger/ziplogger` | **not submitted** — `packagist.org/packages/ziplogger/ziplogger` is a 404 |
-| RubyGems | `ziplogger` | **not submitted** — no Trusted Publisher configured |
+| Packagist | `ziplogger/ziplogger` | **live**, from `github.com/ziploggerhq/ziplogger-php` |
+| RubyGems | `ziplogger` | **live** |
 
 ## npm: Trusted Publishing
 
@@ -79,6 +79,8 @@ run them before tagging.
 
 ## RubyGems: one-time setup
 
+Done: 0.5.0 was published this way on 2026-12-15. Kept for reference.
+
 The `rubygems` job failed on a `v0.6.0` release with:
 
 ```
@@ -105,6 +107,9 @@ human with a rubygems.org account. RubyGems supports doing this **before the gem
    `if:` once this step is complete, if you want it back on the shared tag.
 
 ## Packagist: one-time setup
+
+Done, with one difference from the steps below: the repository submitted is `ziploggerhq/ziplogger-php`, so a release of the PHP
+SDK is a tag there.
 
 Packagist has no CI step that uploads anything — `sdk_php/composer.json` is read straight from
 this repo, kept in sync by a webhook. The package still has to be **submitted once**:

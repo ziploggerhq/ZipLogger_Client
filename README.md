@@ -76,17 +76,14 @@ The SDKs themselves live in this repository, so you can read exactly what runs i
 | Android chat | [`sdk_android/`](sdk_android) | `dev.ziplogger:ziplogger-chat-android` (Maven Central): [Chat in iOS and Android apps](docs/mobile-chat.md) |
 | .NET | published from the platform repo | `dotnet add package ZipLogger.Extensions.Logging` |
 
-All packages are MIT licensed and share one version number (currently 0.3.3, and 0.4.0 for the
-Ruby and PHP SDKs added since). Every package is dependency-free apart from the optional Pino and
-Winston peer packages in the Node SDK and the `psr/log` interface package in the PHP SDK (Monolog
-is optional there too).
+All packages are MIT licensed, and each has its own version number. Every package is dependency-free
+apart from the optional Pino and Winston peer packages in the Node SDK, the `psr/log` interface
+package in the PHP SDK (Monolog is optional there too) and Kotlin's standard library in the Android
+chat.
 
-The .NET, Python, Node, browser, Go and Java packages are published and installable today. The npm
-packages carry provenance attestations and the Maven artifacts are GPG signed, so you can verify
-that what you install was built from this repository. **Ruby and PHP are not on RubyGems and
-Packagist yet** — their CI jobs are wired and their tests pass, but the registry accounts are still
-to be created, so install them from this repository (`gem 'ziplogger', path:` / a Composer `path`
-repository) until the first release.
+All of them are published and installable today. The npm packages carry provenance attestations and
+the Maven artifacts are GPG signed, so you can verify that what you install was built from this
+repository.
 
 ## Shared delivery semantics
 
