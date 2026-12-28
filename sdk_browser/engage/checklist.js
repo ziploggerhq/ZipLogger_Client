@@ -2,10 +2,10 @@
 import { closeButton, el, look, markdown, surface, LAYER } from './dom.js'
 
 const CSS = `.wrap{position:fixed;z-index:${LAYER - 10};bottom:16px;right:16px;display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:calc(100vw - 32px)}.wrap.l{right:auto;left:16px;align-items:flex-start}
-.pill{display:flex;gap:10px;align-items:center;padding:10px 16px;border:0;border-radius:99px;background:var(--a);color:var(--at);font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.pill{display:flex;gap:10px;align-items:center;padding:10px 16px;border:0;border-radius:99px;background:var(--ab);color:var(--at);font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .count{padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--at) 25%,transparent);font-size:13px}.panel{width:360px;max-width:100%;max-height:min(560px,calc(100vh - 100px))}
 ul.t{list-style:none;margin:12px 0 0;padding:0}ul.t li{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)}ul.t li.d .n{text-decoration:line-through;opacity:.6}
-.box{flex:none;width:22px;height:22px;margin-top:1px;padding:0;border:2px solid var(--line);border-radius:50%;background:none;line-height:16px;font-size:13px}.d .box{background:var(--a);border-color:var(--a);color:var(--at)}.box:disabled{opacity:1}
+.box{flex:none;width:22px;height:22px;margin-top:1px;padding:0;border:2px solid var(--line);border-radius:50%;background:none;line-height:16px;font-size:13px}.d .box{background:var(--ab) border-box;border-color:var(--a);color:var(--at)}.box:disabled{opacity:1}
 .n{font-weight:600}.go{padding:0;border:0;background:none;color:var(--a);font-weight:600;text-decoration:underline}`
 
 export function progressOf(tasks, done) {

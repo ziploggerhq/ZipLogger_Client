@@ -4,7 +4,7 @@ import { closeButton, el, look, modal, surface } from './dom.js'
 const MAX_FILES = 3
 const MAX_BYTES = 5 * 1024 * 1024
 const ACCEPT = '.png,.jpg,.jpeg,.webp,.pdf,.txt,.log,image/png,image/jpeg,image/webp,application/pdf,text/plain'
-const CSS = `dialog::backdrop{background:rgba(0,0,0,.55)}ul{list-style:none;margin:8px 0 0;padding:0}li{display:flex;gap:8px;align-items:center;font-size:13px}li button{border:0;background:none;text-decoration:underline}
+const CSS = `ul{list-style:none;margin:8px 0 0;padding:0}li{display:flex;gap:8px;align-items:center;font-size:13px}li button{border:0;background:none;text-decoration:underline}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button{padding:6px 12px;border:1px solid var(--line);border-radius:99px;background:none}.tabs button[aria-checked=true]{background:var(--a);border-color:var(--a);color:var(--at)}`
 
 /** One frame of what the visitor picks in the browser's own dialog; null when they cancel. */

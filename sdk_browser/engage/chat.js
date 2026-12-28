@@ -149,7 +149,7 @@ export function showChat(ctx) {
   const close = () => { s.destroy(); if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true }); ctx.closed() }
   const left = (ctx.theme?.launcherPosition || '').endsWith('left')
   const panel = el('div', { class: `card box in ${left ? 'l' : ''}`, role: 'dialog', 'aria-label': name(), tabindex: -1 }, top, closeButton(L.close, close), log, list, foot, start)
-  panel.style.setProperty('--a2', deeper(l.accent, l.onAccent))
+  panel.style.setProperty('--a2', l.accentTo || deeper(l.accent, l.onAccent))
   s.body.append(panel)
   s.on(document, 'keydown', (e) => { if (e.key === 'Escape') close() })
   s.whenBack(() => { log.scrollTop = log.scrollHeight })

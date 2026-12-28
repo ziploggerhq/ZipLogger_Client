@@ -2,12 +2,12 @@
 import { chatIcon, closeButton, el, image, look, markdown, surface, video, LAYER } from './dom.js'
 import { messageContent } from './message.js'
 
-const PANEL = `.panel{position:fixed;z-index:${LAYER};top:0;bottom:0;right:0;width:400px;max-width:100vw;max-height:none;border-radius:0;padding:20px}.panel.l{right:auto;left:0}
+const PANEL = `.panel{position:fixed;z-index:${LAYER};top:0;bottom:0;right:0;width:400px;max-width:100vw;max-height:none;border-width:0;border-radius:0}.panel.l{right:auto;left:0}
 .tabs{display:flex;gap:16px;margin:0 32px 12px 0;border-bottom:1px solid var(--line)}.tabs button{padding:8px 0;border:0;border-bottom:3px solid transparent;background:none;font-weight:600}.tabs button[aria-selected=true]{border-color:var(--a)}
 article{padding:16px 0;border-bottom:1px solid var(--line)}article h2{margin:0 0 2px}.new{display:inline-block;width:9px;height:9px;margin-inline-end:6px;border-radius:50%;background:var(--a)}
 .item{display:block;width:100%;padding:14px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:start}.item b{display:block}`
 const LAUNCH = `.l{position:fixed;z-index:${LAYER - 20};bottom:16px;right:16px;display:flex;gap:10px}.l.left{right:auto;left:16px}.l.up{bottom:76px}
-.l button{position:relative;height:44px;min-width:44px;padding:0 14px;border:0;border-radius:99px;background:var(--a);color:var(--at);font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.l button{position:relative;height:44px;min-width:44px;padding:0 14px;border:0;border-radius:99px;background:var(--ab);color:var(--at);font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .l button.round{display:grid;place-items:center;width:52px;height:52px;padding:0}.l{align-items:flex-end}
 .badge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:20px;padding:0 5px;border-radius:99px;background:#dc2626;color:#fff;font-size:12px;line-height:20px;text-align:center}`
 

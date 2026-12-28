@@ -1,6 +1,6 @@
 // What the ZipLogger dashboard can do on a page its user opened from it: point at an element, and show a draft in place.
 // It runs only when the page was opened with ?zl_engage=1, and only listens to the dashboard that opened it.
-import { el, surface, LAYER } from './dom.js'
+import { el, look, surface, LAYER } from './dom.js'
 
 const PARAM = 'zl_engage'
 const KEY = 'zl_eng_studio'
@@ -58,7 +58,7 @@ export function startStudio(ctx) {
 
   const pick = () => {
     picking?.()
-    const s = surface({ look: { accent: '#2563eb', onAccent: '#ffffff', background: '#ffffff', text: '#1f2933', radius: 8 }, name: 'studio',
+    const s = surface({ look: look({ radius: 8 }), name: 'studio',
       extra: `.o{position:fixed;z-index:${LAYER + 5};pointer-events:none;border:2px solid var(--a);background:color-mix(in srgb,var(--a) 15%,transparent)}.h{position:fixed;z-index:${LAYER + 6};left:50%;top:12px;transform:translateX(-50%);padding:8px 14px;border-radius:99px;background:#111827;color:#fff;font-size:13px;pointer-events:none}` })
     const outline = el('div', { class: 'o' })
     s.body.append(outline, el('div', { class: 'h', text: ctx.labels.pick }))

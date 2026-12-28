@@ -1,10 +1,20 @@
 // Product tours: a card beside each element, across pages and through content that comes and goes.
-import { el, find, image, look, markdown, placeBeside, surface, visible, LAYER, closeButton } from './dom.js'
+import { el, find, image, look, markdown, placeBeside, surface, veilCss, visible, LAYER, closeButton } from './dom.js'
+import { pointAt, POINTER_CSS } from './pointer.js'
 import { eventName } from './rules.js'
 
-const CSS = `.hole{position:fixed;z-index:${LAYER};pointer-events:none;border-radius:8px;box-shadow:0 0 0 3px var(--a),0 0 0 200vmax rgba(0,0,0,.5);transition:all .15s}
-.veil{position:fixed;inset:0;z-index:${LAYER};background:rgba(0,0,0,.5)}.step{position:fixed;z-index:${LAYER + 1};width:max-content;max-width:min(var(--w),calc(100vw - 16px))}
-.mid{left:50%;top:50%;transform:translate(-50%,-50%)}`
+const CSS = `${POINTER_CSS}
+.veil{position:fixed;inset:0;z-index:${LAYER}}.step{position:fixed;z-index:${LAYER + 1};width:max-content;max-width:min(var(--w),calc(100vw - 16px))}.step>.card{max-width:100%}
+.mid{left:50%;top:50%;transform:translate(-50%,-50%)}
+.dots{display:flex;align-items:center;gap:5px}.dots i{width:7px;height:7px;border-radius:9px;background:var(--t);opacity:.22;transition:width .2s}.dots i.on{width:20px;background:var(--ab);opacity:1}
+.card>.bar{margin:calc(var(--p)*-1) calc(var(--p)*-1) var(--p);border-radius:0}`
+
+/** How far the visitor is. More dots than fit on a line say nothing: then it is a number again. */
+function progress(kind, index, count) {
+  const text = `${index + 1} / ${count}`
+  if (kind !== 'dots' || count > 12) return el('span', { class: 'mut', text })
+  return el('span', { class: 'dots', role: 'img', 'aria-label': text }, Array.from({ length: count }, (_, i) => el('i', { class: i === index ? 'on' : '' })))
+}
 
 const LEAVING_MS = 10000
 
@@ -22,7 +32,8 @@ export function showTour(experience, ctx, startAt = 0) {
   const L = ctx.labels
   const s = surface({ look: l, extra: CSS, name: 'tour' })
   let index = -1
-  let shown = null        // { anchor, card, hole, reported }
+  let shown = null        // { anchor, card, place, off }
+  let lit = null          // the part of the page the step before had lit, while the next one takes over
   let waiting = null      // { since }
   let sentTo = -1         // the step whose page the tour already went to once
   let leavingSince = 0    // the next page was asked for: nothing is drawn on this one while the browser fetches it
@@ -44,6 +55,7 @@ export function showTour(experience, ctx, startAt = 0) {
 
   function go(i) {
     if (over) return
+    const before = shown?.lit
     clear()
     leavingSince = 0
     index = i
@@ -55,7 +67,9 @@ export function showTour(experience, ctx, startAt = 0) {
       if (ctx.goTo(step.url)) { leavingSince = Date.now(); return }
     }
     waiting = { since: Date.now() }
+    lit = before
     tick()
+    lit = null
   }
 
   function missing() {
@@ -83,25 +97,30 @@ export function showTour(experience, ctx, startAt = 0) {
       return
     }
     if (!shown || shown.anchor !== anchor) { clear(); draw(anchor) }
-    const r = anchor.getBoundingClientRect()
-    shown.hole.style.cssText = `left:${r.left - 6}px;top:${r.top - 6}px;width:${r.width + 12}px;height:${r.height + 12}px`
-    placeBeside(shown.card, anchor, step.placement, 18)
+    shown.lit = shown.place(anchor, step.placement)
   }
 
   function draw(anchor) {
     const step = steps[index]
     const isLast = stepAfter(steps, index, 1) === null
     const byButton = !step.advanceOn || step.advanceOn === 'button'
-    const card = el('div', { class: `card step in ${anchor ? '' : 'mid'}`, role: 'dialog', 'aria-label': step.title || L.tour, tabindex: -1 },
-      image(step.imageUrl, step.title), step.title && el('h2', { text: step.title }), step.body && markdown(step.body, (href) => ctx.report('click', { step: index, target: href })),
+    const picture = image(step.imageUrl, step.title)
+    if (picture && l.imageLayout !== 'inset') picture.classList.add('hero')
+    const showProgress = tour.showProgress !== false && steps.length > 1
+    const bar = showProgress && l.progress === 'bar'
+    const card = el('div', { class: 'card ctr', role: 'dialog', 'aria-label': step.title || L.tour, tabindex: -1 },
+      bar && el('div', { class: 'bar', role: 'img', 'aria-label': `${index + 1} / ${steps.length}` }, el('i', { style: `width:${Math.round((index + 1) / steps.length * 100)}%` })),
+      picture, step.title && el('h2', { text: step.title }), step.body && markdown(step.body, (href) => ctx.report('click', { step: index, target: href })),
       el('div', { class: 'row' },
-        tour.showProgress !== false && steps.length > 1 && el('span', { class: 'mut', text: `${index + 1} / ${steps.length}` }), el('span', { class: 'grow' }),
+        showProgress && !bar && progress(l.progress, index, steps.length), l.align !== 'center' && el('span', { class: 'grow' }),
         tour.allowBack !== false && index > 0 && el('button', { type: 'button', class: 'btn', text: L.back, onclick: () => move(-1) }),
         byButton && el('button', { type: 'button', class: 'btn p', text: step.nextLabel || (isLast ? L.done : L.next), onclick: () => move(1) })),
       tour.allowSkip !== false && closeButton(L.skipTour, () => end('abandon')))
-    card.style.setProperty('--w', `${l.width || 340}px`)
-    const hole = anchor ? el('div', { class: 'hole' }) : el('div', { class: 'veil' })
-    s.body.append(hole, card)
+    const holder = el('div', { class: `step in ${anchor ? '' : 'mid'}` }, card)
+    holder.style.setProperty('--w', `${l.width || 340}px`)
+    if (!anchor && l.overlay) s.body.append(el('div', { class: 'veil', style: veilCss(l) }))
+    s.body.append(holder)
+    const place = anchor && pointAt({ parent: s.body, holder, look: l, dim: l.overlay, highlight: l.highlight, from: lit, place: (z, wanted, gap) => placeBeside(holder, z, wanted, gap) })
     if (anchor) {
       const r = anchor.getBoundingClientRect()
       if (r.top < 0 || r.bottom > window.innerHeight) anchor.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
@@ -114,7 +133,7 @@ export function showTour(experience, ctx, startAt = 0) {
       anchor.addEventListener('click', click, { capture: true, once: true })
       off = () => anchor.removeEventListener('click', click, { capture: true })
     }
-    shown = { anchor, card, hole, off }
+    shown = { anchor, card, place, off }
     if (!shownAny && startAt === 0 && index === 0) { ctx.report('impression'); ctx.report('start') }
     shownAny = true
     if (sentStep !== index) { sentStep = index; ctx.report('step', { step: index, target: step.id }); if (step.onShowEvent) ctx.track(step.onShowEvent) }
