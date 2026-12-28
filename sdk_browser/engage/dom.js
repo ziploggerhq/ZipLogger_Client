@@ -43,6 +43,25 @@ export function markdown(text, onLink) {
 
 export const image = (url, alt) => { const src = safeMedia(url); return src ? el('img', { class: 'media', src, alt: alt || '', referrerpolicy: 'no-referrer' }) : null }
 
+/**
+ * The image as a link when it has one: a real one, so it can be opened in a tab of its own or copied. A plain click goes through
+ * `ctx.press` like a button's; one that the browser handles itself is only reported.
+ */
+export function linkedImage(url, alt, { link, newTab, name }, ctx) {
+  const img = image(url, alt)
+  const href = safeLink(link)
+  if (!img || !href) return img
+  return el('a', {
+    class: 'pic-link', href, target: newTab ? '_blank' : null, rel: newTab ? 'noopener noreferrer' : null, 'aria-label': alt || name || null,
+    onclick: (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) { ctx.report('click', { target: 'image' }); return }
+      e.preventDefault()
+      ctx.press({ type: 'link', url: link, newTab }, 'image')
+    },
+    onauxclick: (e) => { if (e.button === 1) ctx.report('click', { target: 'image' }) },
+  }, img)
+}
+
 export function video(url, title) {
   const v = videoOf(url)
   if (!v) return null
@@ -71,6 +90,7 @@ const css = (l) => `:host{all:initial}*{box-sizing:border-box}
 h2{margin:0 24px 4px 0;font-size:19px;line-height:1.3}h3,h4,h5{margin:10px 0 4px;line-height:1.3}.sub{margin:0 0 8px;opacity:.8}.tag{display:inline-block;margin-bottom:8px;padding:2px 8px;border-radius:99px;background:var(--a);color:var(--at);font-size:12px;font-weight:600}
 .md p{margin:0 0 8px}.md ul,.md ol{margin:0 0 8px;padding-inline-start:20px}.md a{color:var(--a);text-decoration:underline}.md img{max-width:100%;border-radius:6px}.md code{padding:1px 4px;border-radius:4px;background:var(--soft);font-size:.92em}
 .media{display:block;width:100%;max-height:360px;object-fit:contain;margin:0 0 12px;border:0;border-radius:calc(var(--r)*.6)}.embed{aspect-ratio:16/9;height:auto}
+.pic-link{display:block}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}.grow{flex:1}
 button{font:inherit;color:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:default}
 .btn{padding:8px 16px;border:1px solid var(--line);border-radius:calc(var(--r)*.6);background:none;font-weight:600}.btn.p{background:var(--a);border-color:var(--a);color:var(--at)}

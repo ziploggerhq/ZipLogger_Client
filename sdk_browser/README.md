@@ -215,7 +215,7 @@ detector.onVerdict((v) => console.log(v.classification, v.status))
 ## Engage
 
 Messages, product tours, checklists, surveys, NPS, a two-way chat (0.16.0), announcements, changelog, feedback form and web push, made in the ZipLogger
-dashboard and shown in your product. From 0.14.0. Engage has to be switched on for your workspace.
+dashboard and shown in your product, also as banners in named places of your pages (0.17.0). From 0.14.0. Engage has to be switched on for your workspace.
 
 ```js
 import { attachEngage } from '@ziplogger/browser/engage'

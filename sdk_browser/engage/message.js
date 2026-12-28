@@ -1,6 +1,6 @@
 // Messages and announcements: banner, modal, slide-in, chat, tooltip and content placed inside the page.
 import { bubblesOf } from './rules.js'
-import { closeButton, el, find, image, look, markdown, modal, placeBeside, safeMedia, surface, video, visible, LAYER } from './dom.js'
+import { closeButton, el, find, image, linkedImage, look, markdown, modal, placeBeside, safeMedia, surface, video, visible, LAYER } from './dom.js'
 
 const CSS = `
 .banner{position:fixed;inset-inline:0;z-index:${LAYER};border-radius:0;padding:12px 56px 12px 20px;display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 2px 16px rgba(0,0,0,.18)}
@@ -11,6 +11,8 @@ const CSS = `
 .center{left:50%;top:50%;transform:translate(-50%,-50%)}.banner.top,.banner.bottom{left:0;transform:none}
 .tip{position:fixed;z-index:${LAYER};width:max-content;max-width:min(var(--w),calc(100vw - 16px))}
 .flow{box-shadow:none;border:1px solid var(--line);max-height:none}
+.card.only{padding:0;overflow:hidden}.only .media{margin:0;max-height:none;border-radius:0}.flow.only{border:0}.flow.only .media{height:auto}
+.banner.only .media{max-width:100%;max-height:160px}.only .x{background:rgba(17,24,39,.6);color:#fff;opacity:1}.only .x:hover{background:rgba(17,24,39,.85)}.only .pic-link:focus-visible{outline-offset:-3px}
 dialog::backdrop{background:rgba(0,0,0,.55)}dialog.clear::backdrop{background:transparent}`
 
 // Every size follows the corner radius of the look, so a site with square corners gets a square chat.
@@ -57,7 +59,7 @@ function chat(m, ctx, label) {
     (m.versionLabel || m.title || m.subtitle || first) && el('div', { class: 'bub' }, m.versionLabel && el('span', { class: 'tag', text: m.versionLabel }),
       m.title && el('h2', { text: m.title }), m.subtitle && el('p', { class: 'sub', text: m.subtitle }), text(first)),
     ...rest.map((blocks) => el('div', { class: 'bub' }, text(blocks))),
-    ...[image(m.imageUrl, m.imageAlt), video(m.videoUrl, m.title)].map((n) => n && el('div', { class: 'bub pic' }, n)),
+    ...[picture(m, ctx), video(m.videoUrl, m.title)].map((n) => n && el('div', { class: 'bub pic' }, n)),
   ].filter(Boolean)
   const later = (i) => `animation-delay:${Math.min(i, 6) * 0.16 + 0.12}s`
   const answers = [[m.primary, 'primary'], [m.secondary, 'secondary']].filter(([a]) => a)
@@ -91,12 +93,17 @@ function writeBack(ctx) {
   return el('div', { class: 'say' }, field, el('button', { type: 'button', class: 'btn p', text: ctx.labels.send, onclick: send }), error)
 }
 
+const picture = (m, ctx) => linkedImage(m.imageUrl, m.imageAlt, { link: m.imageLink, newTab: m.imageNewTab, name: m.title }, ctx)
+
+/** A designed banner: nothing but its image, which then gets the whole place without a frame around it. */
+const onlyImage = (m) => !!safeMedia(m.imageUrl) && !(m.title || m.subtitle || m.body || m.videoUrl || m.versionLabel || m.primary || m.secondary)
+
 /** The inside of a message; also what the notification center shows when one is opened. */
 export function messageContent(m, ctx) {
   const button = (a, primary) => a && el('button', { type: 'button', class: primary ? 'btn p' : 'btn', text: a.label, onclick: () => ctx.press(a, primary ? 'primary' : 'secondary') })
   return [
     m.versionLabel && el('span', { class: 'tag', text: m.versionLabel }),
-    image(m.imageUrl, m.imageAlt), video(m.videoUrl, m.title),
+    picture(m, ctx), video(m.videoUrl, m.title),
     (m.title || m.subtitle || m.body) && el('div', { class: 'txt' },
       m.title && el('h2', { text: m.title }), m.subtitle && el('p', { class: 'sub', text: m.subtitle }), m.body && markdown(m.body, (href) => ctx.report('click', { target: href }))),
     (m.primary || m.secondary) && el('div', { class: 'row' }, button(m.primary, true), button(m.secondary, false)),
@@ -117,13 +124,14 @@ export function showMessage(experience, ctx) {
 
   const s = surface({ look: l, extra: m.format === 'chat' ? CSS + CHAT : CSS, parent, name: experience.kind })
   const x = canClose ? closeButton(ctx.labels.close, () => ctx.dismiss()) : null
-  const label = m.title || m.subtitle || ctx.labels.message
+  const label = m.title || m.subtitle || m.imageAlt || ctx.labels.message
+  const only = (m.format === 'inline' || m.format === 'banner') && onlyImage(m) ? ' only' : ''
   const content = [m.format === 'chat' ? chat(m, ctx, ctx.labels.message) : messageContent(m, ctx), x]
 
   if (m.format === 'modal') {
     modal(s, content.flat(), { label, width, overlay: style.overlay !== false, onEscape: () => { if (canClose) ctx.dismiss() } })
   } else if (m.format === 'inline') {
-    const card = el('section', { class: 'card flow', 'aria-label': label }, content)
+    const card = el('section', { class: `card flow${only}`, 'aria-label': label }, content)
     if (l.width) card.style.maxWidth = `${width}px`
     s.body.append(card)
   } else if (m.format === 'tooltip') {
@@ -144,7 +152,7 @@ export function showMessage(experience, ctx) {
   } else {
     const banner = m.format === 'banner'
     const place = banner ? (style.position === 'bottom' ? 'bottom' : 'top') : style.position || 'bottom_right'
-    const card = el('div', { class: `card in ${banner ? 'banner' : m.format === 'chat' ? 'float chat' : 'float'} ${place}`, role: banner ? 'region' : 'dialog', 'aria-label': label }, content)
+    const card = el('div', { class: `card in ${banner ? 'banner' : m.format === 'chat' ? 'float chat' : 'float'} ${place}${only}`, role: banner ? 'region' : 'dialog', 'aria-label': label }, content)
     if (!banner) card.style.maxWidth = `${width}px`
     if (m.format === 'chat') card.style.setProperty('--a2', deeper(l.accent, l.onAccent))
     s.body.append(card)

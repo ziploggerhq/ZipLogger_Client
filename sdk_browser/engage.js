@@ -284,7 +284,13 @@ class Engage {
     this.depth = 0
     for (const w of this.waits) w.stop()
     this.waits.clear()
-    this.queue = this.queue.filter((q) => onPage(q.exp.trigger, location.href))
+    this.queue = this.queue.filter((q) => {
+      if (!onPage(q.exp.trigger, location.href)) return false
+      // It waits for room in an element of the last page. On this one it has to be looked for again.
+      if (!this.slotOf(q.exp).startsWith('inline')) return true
+      this.fired.delete(q.exp.id)
+      return false
+    })
     this.scrolled()
   }
 
@@ -377,11 +383,18 @@ class Engage {
 
   slotOf(exp) {
     const format = (exp.message || exp.survey || exp.nps || {}).format
-    if (format === 'inline') return `inline:${exp.id}`
+    // A named placement shows one thing at a time; what goes into an element of its own is on its own.
+    if (format === 'inline') return `inline:${exp.style?.placementId || exp.id}`
     return format === 'banner' ? 'banner' : 'main'
   }
   shown(id) { return [...this.open.values()].some((o) => o.exp.id === id) || this.queue.some((q) => q.exp.id === id) }
   tour() { const o = this.open.get('main'); return o?.exp.kind === 'tour' && o.view ? o : null }
+
+  /** One request for everybody who waits: browsers answer several for a file still on its way in any order, and the first in line goes first. */
+  dom() {
+    if (!this.domModule) this.domModule = import('./engage/dom.js').catch((e) => { this.domModule = null; throw e })
+    return this.domModule
+  }
 
   enqueue(exp) {
     if (this.shown(exp.id)) return
@@ -390,7 +403,7 @@ class Engage {
     if (!spot) { add(); return }
     // Its place on the page may not be there yet. Nothing else waits for it.
     this.guard(async () => {
-      const { waitFor, there, visible } = await import('./engage/dom.js')
+      const { waitFor, there, visible } = await this.dom()
       const page = this.page
       const w = waitFor(spot, 15_000, exp.message?.format === 'tooltip' ? visible : there)
       this.waits.add(w)
@@ -498,12 +511,19 @@ class Engage {
       clearInterval(timer)
       this.release(slot)
       if (this.live.has(o.exp.id) && onPage(o.exp.trigger, location.href)) this.guard(async () => {
-        const { waitFor, there } = await import('./engage/dom.js')
+        const { waitFor, there } = await this.dom()
+        // Its place stays taken meanwhile, or the next one in line would get it.
+        const held = { exp: o.exp, auto: o.auto, view: null }
+        if (this.open.has(slot)) return
+        this.open.set(slot, held)
         const w = waitFor(o.exp.style?.container, 15_000, there)
         this.waits.add(w)
         const found = await w.promise
         this.waits.delete(w)
-        if (found && !this.open.has(slot)) await this.render(o.exp, { auto: o.auto, resumed: true })
+        if (this.open.get(slot) !== held) return
+        this.open.delete(slot)
+        if (found) await this.render(o.exp, { auto: o.auto, resumed: true })
+        else { this.pump(); this.evaluate() }
       }, o.exp)
     }, 500)
     this.undo.push(() => clearInterval(timer))
