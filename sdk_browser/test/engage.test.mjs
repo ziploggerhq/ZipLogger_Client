@@ -248,8 +248,6 @@ test('a message is tried again with the same id, then waits for the visitor; wha
 test('written just before the page was left: the next page sends it, once', async () => {
   const first = chat(() => new Promise(() => {}))
   void first.c.send('bye')
-  // The visitor who has a name now is the same one.
-  assert.deepEqual(chat(() => ok({}), { session: first.session, user: 'dana' }).c.messages().map((m) => m.text), ['bye'])
   const next = chat((path, b) => (path === 'messages' ? saved(b) : ok({ conversations: [] })), { local: first.local, session: first.session })
   assert.deepEqual(next.c.messages().map((m) => m.text), ['bye'])
   await next.c.flush()
@@ -258,6 +256,17 @@ test('written just before the page was left: the next page sends it, once', asyn
   const dana = chat(() => new Promise(() => {}), { user: 'dana' })
   void dana.c.send('mine')
   for (const user of ['gil', null]) assert.deepEqual(chat(() => ok({}), { session: dana.session, user }).c.messages(), [])
+})
+
+test('what was not sent before signing in belongs to who signed in, and to nobody after them', () => {
+  const first = chat(() => new Promise(() => {}))
+  void first.c.send('bye')
+  const next = (user) => chat(() => new Promise(() => {}), { local: first.local, session: first.session, user }).c
+  const as = (user) => next(user).messages().map((m) => m.text)
+  // The visitor who has a name now is the same one, also when nothing was answered since.
+  assert.deepEqual(as('dana'), ['bye'])
+  for (const user of ['gil', null]) assert.deepEqual([as(user), next(user).secret(false)], [[], null])
+  assert.deepEqual([as('dana'), next('dana').secret(false).token], [['bye'], first.calls[0].token])
 })
 
 test('a deleted conversation: what is written next starts another one', async () => {

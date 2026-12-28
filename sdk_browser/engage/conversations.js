@@ -44,6 +44,8 @@ export class Conversations {
     this.draft = same ? mine.draft || '' : ''
     // Written just before the page was left. It has its id already, so sending it again is not a second message.
     this.unsent = same ? (mine.unsent || []).map((m) => ({ ...m, state: 'sending', tries: 0 })) : []
+    // From now on it is theirs, before anything is sent: whoever comes after them on this tab does not get it.
+    if (mine.who === null && this.who().key) { this.secret(false); this.keep() }
   }
 
   keep() { write(this.session, TAB, { who: this.who().key, at: this.at, draft: this.draft, unsent: this.unsent }) }
