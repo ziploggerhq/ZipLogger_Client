@@ -206,7 +206,7 @@ jobs:
           fi
       # The tests on an emulator (sdk_android/e2e) are run by hand before a release.
       - name: Test
-        run: ./gradlew --console=plain :chat:testReleaseUnitTest :chat:lintRelease
+        run: ./gradlew --console=plain :chat:testDebugUnitTest :chat:lintRelease
       - name: Build and sign
         if: steps.check.outputs.exists != 'true'
         run: ./gradlew --console=plain :chat:centralBundle

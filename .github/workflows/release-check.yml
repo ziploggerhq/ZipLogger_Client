@@ -11,7 +11,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { java-version: '17', distribution: 'temurin' }
       - run: ls -l central.sh gradlew && sed -n 's/^version = "\(.*\)"$/\1/p' chat/build.gradle.kts
-      - run: ./gradlew --console=plain :chat:testReleaseUnitTest :chat:lintRelease
+      - run: ./gradlew --console=plain :chat:testDebugUnitTest :chat:lintRelease
       - name: Build and sign, with a key made here
         run: |
           printf 'Key-Type: RSA\nKey-Length: 3072\nName-Real: Throwaway\nName-Email: t@example.invalid\nExpire-Date: 1d\nPassphrase: pp\n%%commit\n' > /tmp/gen
