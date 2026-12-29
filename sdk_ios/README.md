@@ -21,11 +21,11 @@ In Xcode: File → Add Package Dependencies, and this address:
 https://github.com/ziploggerhq/ZipLogger_Client
 ```
 
-Choose "Up to Next Major Version" from `0.7.0`, and add the library `ZipLoggerChat` to your app. Earlier versions of the repository do
+Choose "Up to Next Major Version" from `0.8.0`, and add the library `ZipLoggerChat` to your app. Earlier versions of the repository do
 not have it. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/ziploggerhq/ZipLogger_Client", from: "0.7.0")
+.package(url: "https://github.com/ziploggerhq/ZipLogger_Client", from: "0.8.0")
 // and in the target:
 .product(name: "ZipLoggerChat", package: "ZipLogger_Client")
 ```

@@ -6,7 +6,7 @@ app. The same conversations and the same inbox as the [chat on your website](../
 | | iOS | Android |
 |---|---|---|
 | Needs | iOS 15 | Android 7.0 (API 24); the app compiles against API 34 or later, and with Kotlin 2.0 or later if it is written in Kotlin |
-| Install | Swift package `https://github.com/ziploggerhq/ZipLogger_Client`, from `0.7.0` | `dev.ziplogger:ziplogger-chat-android:0.1.0` from Maven Central |
+| Install | Swift package `https://github.com/ziploggerhq/ZipLogger_Client`, from `0.8.0` | `dev.ziplogger:ziplogger-chat-android:0.2.0` from Maven Central |
 | Code | [`sdk_ios`](../sdk_ios/README.md) | [`sdk_android`](../sdk_android/README.md) |
 
 > **First versions.** They were tested in the iOS simulator and an Android emulator, not yet on real phones. Notifications were tested
