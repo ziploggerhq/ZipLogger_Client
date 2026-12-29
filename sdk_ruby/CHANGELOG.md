@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- ZipLogger is now Vanraso: new name, links and texts. The gem name, the `Ziplogger` module, the settings and the API are unchanged.
+- The default endpoint is `https://app.vanraso.com`. It is the same service as `https://app.ziplogger.ai`, which keeps working: set
+  `endpoint` to it if your firewall allows only that address.
+
 ## 0.5.0
 
 - `Ziplogger::BotProtection::Middleware`: Rack middleware (Rails, Sinatra, plain `config.ru`) that

@@ -33,7 +33,7 @@ import (
 )
 
 // Version is the library version sent with every report.
-const Version = "0.5.0"
+const Version = "0.6.0"
 
 const (
 	policyFormat     = 1

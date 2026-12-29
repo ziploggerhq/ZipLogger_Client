@@ -29,7 +29,7 @@ import java.util.logging.Logger;
  */
 public final class PolicyClient implements AutoCloseable {
     /** This library's version, sent in reports. Kept equal to the pom.xml version (a test checks it). */
-    public static final String LIBRARY_VERSION = "0.5.0";
+    public static final String LIBRARY_VERSION = "0.6.0";
 
     private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(10);
 
