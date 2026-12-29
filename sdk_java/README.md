@@ -10,7 +10,7 @@ drop-on-backpressure, automatic enrichment. **Zero dependencies.**
 <dependency>
   <groupId>dev.ziplogger</groupId>
   <artifactId>ziplogger</artifactId>
-  <version>0.5.0</version>
+  <version>0.6.0</version>
 </dependency>
 ```
 
