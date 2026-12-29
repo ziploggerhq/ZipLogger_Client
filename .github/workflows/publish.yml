@@ -130,7 +130,7 @@ jobs:
         with:
           # The RubyGems account that owns the gem (its public, immutable ID): required for the first push
           # through a pending trusted publisher, unused after that.
-          owner: "251836"
+          owner: "260291"
           working-directory: sdk_ruby
 
   maven:
