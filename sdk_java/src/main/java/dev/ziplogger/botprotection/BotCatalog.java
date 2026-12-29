@@ -2,7 +2,7 @@ package dev.ziplogger.botprotection;
 
 import java.util.List;
 
-/** The declared bots ZipLogger recognises by user agent. A user agent is a label, never proof. */
+/** The declared bots Vanraso recognises by user agent. A user agent is a label, never proof. */
 public final class BotCatalog {
     private BotCatalog() {}
 

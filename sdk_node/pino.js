@@ -1,12 +1,12 @@
 'use strict'
 
 /**
- * Pino transport for ZipLogger.
+ * Pino transport for Vanraso.
  *
  *   const pino = require('pino')
  *   const logger = pino(pino.transport({
  *     target: 'ziplogger/pino',
- *     options: { endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_...' },
+ *     options: { endpoint: 'https://app.vanraso.com', apiKey: 'zk_...' },
  *   }))
  *
  * Runs in pino's worker thread via `pino-abstract-transport` (peer dependency):

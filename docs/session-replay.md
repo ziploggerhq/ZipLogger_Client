@@ -1,7 +1,7 @@
 # Session replay
 
 Watch what a user actually did before an error: the pages they saw, where the cursor went, what
-they clicked, what they typed into which field. Not a video — ZipLogger records the DOM and rebuilds
+they clicked, what they typed into which field. Not a video — Vanraso records the DOM and rebuilds
 it, so a replay is a few hundred kilobytes rather than a few hundred megabytes, and the text in it
 is real text.
 
@@ -24,7 +24,7 @@ import { ZipLoggerBrowser } from '@ziplogger/browser'
 import { attachSessionReplay } from '@ziplogger/browser/replay'
 
 export const ziplogger = new ZipLoggerBrowser({
-  endpoint: 'https://app.ziplogger.ai',
+  endpoint: 'https://app.vanraso.com',
   apiKey: 'zk_...',
   sessionReplay: {
     enabled: true,
@@ -36,7 +36,7 @@ attachSessionReplay(ziplogger)   // starts recording on its own when `enabled` i
 ```
 
 Two things have to agree before a single event is recorded: your configuration above, and your
-ZipLogger workspace (**Settings → Session replay**, on paid plans). The SDK asks the server first
+Vanraso workspace (**Settings → Session replay**, on paid plans). The SDK asks the server first
 and records nothing if the answer is no — which is also how recording can be switched off during
 an incident without you deploying anything.
 
@@ -116,7 +116,7 @@ reloads — a visitor is either recorded for their whole visit or not at all, ne
 sessionReplay: { enabled: true, sampleRate: 0.25 }   // a quarter of sessions
 ```
 
-A rate set in your ZipLogger workspace overrides the one in your code, so you can turn recording
+A rate set in your Vanraso workspace overrides the one in your code, so you can turn recording
 down (or off) without a deploy. Start low; 5–10% answers most questions about a bug you cannot
 reproduce.
 
@@ -136,11 +136,11 @@ reproduce.
 | `flushEvents` | `100` | Upload once this many events are buffered |
 | `flushBytes` | `262144` | Upload once the buffer reaches this size |
 
-Your workspace's limits are the ceiling: if ZipLogger says one hour, asking for two gives you one.
+Your workspace's limits are the ceiling: if Vanraso says one hour, asking for two gives you one.
 
 ## What it costs your page
 
-Measured on Chromium 141, 14 threads, with `tools/replay-bench` in the ZipLogger repository:
+Measured on Chromium 141, 14 threads, with `tools/replay-bench` in the Vanraso repository:
 
 | | |
 |---|---|
@@ -169,10 +169,10 @@ growing a queue in their tab.
 
 ## Watching a replay
 
-In ZipLogger: **Replays** in the sidebar, or **▶ Watch the replay** on any session journey.
+In Vanraso: **Replays** in the sidebar, or **▶ Watch the replay** on any session journey.
 
 The player has play/pause, seek, ±10 s, speeds from 0.5× to 8×, and skip-idle so a two-minute pause
-does not cost you two minutes. Under the timeline are markers for what else ZipLogger recorded in
+does not cost you two minutes. Under the timeline are markers for what else Vanraso recorded in
 that session — errors, failed requests, and the events you tracked — and clicking one jumps the
 player to that moment. Long recordings are loaded in parts as you watch, so opening one does not
 download the whole session.
@@ -235,6 +235,6 @@ serve it from your own origin.
 That is `maskInputs` (default) or `maskAllText`, in your code or in your workspace settings. The
 stricter of the two wins, on purpose.
 
-**Content Security Policy.** Recording needs `connect-src` to your ZipLogger endpoint, and the
+**Content Security Policy.** Recording needs `connect-src` to your Vanraso endpoint, and the
 recorder is loaded as a script from wherever your bundler puts it (your own origin, normally). If
 you use `script-src 'self'` and a CDN, make sure your chunk host is allowed.

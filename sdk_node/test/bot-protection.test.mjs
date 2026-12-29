@@ -69,7 +69,7 @@ test('IPv4-mapped network notation', () => {
   assert.equal(bp.cidrContains('not-an-ip/8', '10.0.0.1'), false);
 });
 
-// ---- the middleware against a fake ZipLogger --------------------------------------------------
+// ---- the middleware against a fake Vanraso --------------------------------------------------
 
 function listen(handler) {
   return new Promise((resolve) => {
@@ -238,7 +238,7 @@ test('middleware: reports counters and samples, never the token', async (t) => {
   assert.ok(!JSON.stringify(report).includes(tokens.bot.split('.')[2]));
 });
 
-test('middleware: unreachable ZipLogger uses the configured fail mode', async (t) => {
+test('middleware: unreachable Vanraso uses the configured fail mode', async (t) => {
   const open = await site({ endpoint: 'http://127.0.0.1:9', failModeWithoutPolicy: 'open' });
   const closed = await site({ endpoint: 'http://127.0.0.1:9', failModeWithoutPolicy: 'closed' });
   t.after(() => { open.server.close(); closed.server.close(); open.mw.close(); closed.mw.close(); });
@@ -259,7 +259,7 @@ test('middleware: a rejected key is reported and nothing is enforced', async (t)
   assert.equal((await get(s.url + '/checkout/pay')).status, 200);
 });
 
-test('middleware: the cached policy survives a restart while ZipLogger is down', async (t) => {
+test('middleware: the cached policy survives a restart while Vanraso is down', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zl-bp-'));
   const cache = path.join(dir, 'policy.json');
   const zl = await fakeZipLogger();

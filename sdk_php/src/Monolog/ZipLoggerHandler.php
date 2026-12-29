@@ -20,10 +20,10 @@ if (!class_exists(AbstractProcessingHandler::class)) {
 }
 
 /**
- * Monolog handler for ZipLogger. Works with Monolog 2 (array records) and Monolog 3 (LogRecord).
+ * Monolog handler for Vanraso. Works with Monolog 2 (array records) and Monolog 3 (LogRecord).
  *
  *   $logger = new Monolog\Logger('app');
- *   $logger->pushHandler(new ZipLoggerHandler('https://app.ziplogger.ai', 'zk_...'));
+ *   $logger->pushHandler(new ZipLoggerHandler('https://app.vanraso.com', 'zk_...'));
  *
  *   $logger->info('Order created', ['orderId' => 83112]);      // context -> fields
  *   $logger->error('Payment failed', ['exception' => $e]);      // -> stackTrace
@@ -42,7 +42,7 @@ final class ZipLoggerHandler extends AbstractProcessingHandler
      *
      *   new ZipLoggerHandler($client)                                   // share a Client
      *   new ZipLoggerHandler(['endpoint' => ..., 'apiKey' => ...])      // Client options array
-     *   new ZipLoggerHandler('https://app.ziplogger.ai', 'zk_...', ['source' => 'web'])
+     *   new ZipLoggerHandler('https://app.vanraso.com', 'zk_...', ['source' => 'web'])
      *
      * @param Client|array<string, mixed>|string $endpoint a Client, a Client options array, or the server origin
      * @param array<string, mixed> $options further Client options when $endpoint is a string or an array

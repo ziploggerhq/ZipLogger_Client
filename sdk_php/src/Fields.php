@@ -63,7 +63,7 @@ final class Fields
     }
 
     /**
-     * Split a PSR-3 style context into ZipLogger fields plus the Throwable found under
+     * Split a PSR-3 style context into Vanraso fields plus the Throwable found under
      * `context['exception']`, the key the PSR-3 spec reserves for exactly this purpose.
      *
      * @param array<mixed> $context
@@ -137,7 +137,7 @@ final class Fields
     }
 
     /**
-     * The stack trace ZipLogger shows and feeds to regression attribution: type, message, the
+     * The stack trace Vanraso shows and feeds to regression attribution: type, message, the
      * throwing file:line, the frames, then the same for each chained `previous` exception.
      */
     public static function stackTrace(Throwable $exception): string

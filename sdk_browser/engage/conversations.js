@@ -1,4 +1,4 @@
-// What the chat knows and says to ZipLogger, without anything on the screen: the conversations of this visitor, what is
+// What the chat knows and says to Vanraso, without anything on the screen: the conversations of this visitor, what is
 // still being sent, and when to look for answers. The panel is chat.js.
 //
 // A conversation is read back with a secret this browser made, never with a user id: that is only what a page claims.
@@ -94,7 +94,7 @@ export class Conversations {
   messages() { return [...(this.threads.get(this.at)?.messages || []), ...this.unsent.filter((m) => m.conversation === this.at).map((m) => ({ id: m.id, from: 'visitor', text: m.text, at: m.at, state: m.state }))] }
 
   open(id) { this.at = id; this.keep(); this.soon(0) }
-  /** A new one. ZipLogger hears of it with the first message. */
+  /** A new one. Vanraso hears of it with the first message. */
   begin(experienceId) { this.at = null; this.about = experienceId; this.keep(); this.changed() }
 
   send(text, email, experienceId = this.about) {

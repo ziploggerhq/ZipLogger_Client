@@ -33,7 +33,7 @@ type Sample struct {
 	HumanScore     *float64 `json:"humanScore"`
 }
 
-// ErrorEntry is one problem the middleware ran into, reported so it is visible in ZipLogger.
+// ErrorEntry is one problem the middleware ran into, reported so it is visible in Vanraso.
 type ErrorEntry struct {
 	At      string `json:"at"`
 	Message string `json:"message"`

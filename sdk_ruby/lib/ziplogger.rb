@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# ZipLogger Ruby SDK.
+# Vanraso Ruby SDK.
 #
 # Mirrors the delivery semantics of the other official clients:
 #   * a logging call never blocks and never raises: delivery is fully asynchronous;
@@ -9,7 +9,7 @@
 #   * automatic enrichment: source, release, commit SHA, environment, hostname;
 #   * standard library only, no runtime dependencies.
 #
-#   client = Ziplogger::Client.new(endpoint: "https://app.ziplogger.ai", api_key: "zk_...")
+#   client = Ziplogger::Client.new(endpoint: "https://app.vanraso.com", api_key: "zk_...")
 #   client.info("Order created", orderId: 83112)
 #
 #   logger = Ziplogger::Logger.new(client)        # a ::Logger that ships every record

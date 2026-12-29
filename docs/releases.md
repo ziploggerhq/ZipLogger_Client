@@ -1,6 +1,6 @@
 # Releases and deploys
 
-A release in ZipLogger is the version your SDKs send as `release`. It is created the first time telemetry carries it,
+A release in Vanraso is the version your SDKs send as `release`. It is created the first time telemetry carries it,
 or from CI with the `ziplogger` CLI (npm package `ziplogger` 0.6.0 and later), which also records its commits and
 deploys. Its page under Issues → Releases compares it with the previous release: new and regressed issues, crash-free
 sessions, sessions with errors and Web Vitals.
@@ -14,7 +14,7 @@ deploys only in its own environment. Keys made earlier with **Upload source maps
 
 ```bash
 export ZIPLOGGER_API_KEY=zk_...                    # or --api-key
-export ZIPLOGGER_URL=https://app.ziplogger.ai      # or --server; the default
+export ZIPLOGGER_URL=https://app.vanraso.com      # or --server; the default
 
 npx ziplogger releases new <version> [--service web] [--commit <sha>] [--previous-commit <sha>] [--no-commits]
                                      [--ref v1.4.0] [--url <CI run link>] [--finalize]
@@ -25,9 +25,9 @@ npx ziplogger releases propose-version          # prints the HEAD commit
 npx ziplogger sourcemaps upload <dir|file>... --release <version> [--dist <dist>] [--url-prefix "~/assets/"]
 ```
 
-- **Commits.** `releases new` reads the commit from the checkout and asks ZipLogger for the previous release's commit,
+- **Commits.** `releases new` reads the commit from the checkout and asks Vanraso for the previous release's commit,
   then sends `git log previous..HEAD` (newest first). A first release sends the latest 20 commits. When the previous
-  commit is not in the checkout (a shallow clone), it sends only the commit and ZipLogger reads the range from the
+  commit is not in the checkout (a shallow clone), it sends only the commit and Vanraso reads the range from the
   repository connected under Settings → Repositories (GitHub or GitLab).
 - **Source maps** are collected from the directories you name (`.js` and `.map`, without `node_modules`) and uploaded
   in batches of at most 18 MB and 200 files.

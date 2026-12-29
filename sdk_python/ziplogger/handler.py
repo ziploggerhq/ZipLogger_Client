@@ -1,4 +1,4 @@
-"""ZipLogger logging handler.
+"""Vanraso logging handler.
 
 Design goals (mirroring the official .NET client):
   * a logging call never blocks and never raises — delivery is fully asynchronous;
@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional
 from .session import ReleaseSession
 
 # LogRecord attributes that are internal to the logging module — everything else
-# passed via `extra=` becomes a searchable ZipLogger field.
+# passed via `extra=` becomes a searchable Vanraso field.
 _RESERVED = frozenset(
     "name msg args levelname levelno pathname filename module exc_info exc_text stack_info "
     "lineno funcName created msecs relativeCreated thread threadName processName process "
@@ -45,7 +45,7 @@ _SEVERITY = {
 
 
 class ZipLoggerHandler(logging.Handler):
-    """Ships log records to a ZipLogger server in the background."""
+    """Ships log records to a Vanraso server in the background."""
 
     def __init__(
         self,
@@ -70,9 +70,9 @@ class ZipLoggerHandler(logging.Handler):
     ) -> None:
         super().__init__(level)
         if not endpoint:
-            raise ValueError("ZipLogger: endpoint is required")
+            raise ValueError("Vanraso: endpoint is required")
         if not api_key:
-            raise ValueError("ZipLogger: api_key is required")
+            raise ValueError("Vanraso: api_key is required")
 
         trimmed = endpoint.rstrip("/")
         self._url = trimmed if trimmed.endswith("/logs") else trimmed + "/ingest/v1/logs"

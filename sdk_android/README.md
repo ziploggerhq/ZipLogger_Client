@@ -1,7 +1,9 @@
-# ZipLogger chat for Android
+# Vanraso chat for Android
 
-The two-way chat of [ZipLogger](https://ziplogger.ai) inside an Android app: people write to you, your team answers in ZipLogger,
+The two-way chat of [Vanraso](https://vanraso.com) inside an Android app: people write to you, your team answers in Vanraso,
 and the answer arrives in the app. Android 7.0 (API 24) and later. No dependencies except Kotlin's standard library.
+
+> Vanraso was called ZipLogger until December 2026. Package names, class names, settings and your existing code stay the same.
 
 It comes in two looks, and you choose:
 
@@ -81,7 +83,7 @@ ZipLoggerChat.start(this, "zk_...", ZipLoggerChatOptions().apply {
 |---|---|
 | `look` | `AUTO` (default): what the workspace chose under Engage → Settings → Chat; a change is used the next time the chat opens after the SDK heard of it, which can take some minutes. `NATIVE` and `WEB` decide it in the app |
 | `labels` | Your words, for another language or another tone. Missing ones are in English |
-| `endpoint` | Your own ZipLogger. `https`, or `http` for `localhost`, `127.0.0.1` and `10.0.2.2` |
+| `endpoint` | Your own Vanraso. `https`, or `http` for `localhost`, `127.0.0.1` and `10.0.2.2` |
 | `appVersion` | Default: the version name of the app |
 
 Labels: `close`, `send`, `invalid`, `retry`, `unread`, `chat`, `conversation`, `conversations`, `newConversation`, `writeMessage`, `you`,

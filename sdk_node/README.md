@@ -1,10 +1,12 @@
-<img src="https://raw.githubusercontent.com/ziploggerhq/ZipLogger_Client/main/assets/ziplogger-icon.png" alt="ZipLogger" width="64" height="64">
+<img src="https://raw.githubusercontent.com/ziploggerhq/ZipLogger_Client/main/assets/ziplogger-icon.png" alt="Vanraso" width="64" height="64">
 
 # ziplogger (Node.js)
 
-Node.js SDK for [ZipLogger](https://ziplogger.ai) — a zero-dependency core client
+Node.js SDK for [Vanraso](https://vanraso.com) — a zero-dependency core client
 plus **Pino** and **Winston** transports. Batching, retry with backoff (429-aware),
 drop-on-backpressure, automatic enrichment. Node ≥ 18.
+
+> Vanraso was called ZipLogger until December 2026. Package names, class names, settings and your existing code stay the same.
 
 ```bash
 npm install ziplogger
@@ -17,11 +19,11 @@ const pino = require('pino')
 
 const logger = pino(pino.transport({
   target: 'ziplogger/pino',
-  options: { endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_...' },
+  options: { endpoint: 'https://app.vanraso.com', apiKey: 'zk_...' },
 }))
 
 logger.info({ orderId: 83112, customer: 'acme' }, 'Order created')
-logger.error({ err }, 'Payment failed')   // err.stack → ZipLogger stackTrace
+logger.error({ err }, 'Payment failed')   // err.stack → Vanraso stackTrace
 ```
 
 Requires `pino-abstract-transport` (`npm i pino pino-abstract-transport`).
@@ -34,7 +36,7 @@ const { ZipLoggerTransport } = require('ziplogger/winston')
 
 const logger = winston.createLogger({
   transports: [
-    new ZipLoggerTransport({ endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_...' }),
+    new ZipLoggerTransport({ endpoint: 'https://app.vanraso.com', apiKey: 'zk_...' }),
   ],
 })
 
@@ -46,7 +48,7 @@ logger.info('Order created', { orderId: 83112 })
 ```js
 const { ZipLoggerClient } = require('ziplogger')
 
-const zl = new ZipLoggerClient({ endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_...' })
+const zl = new ZipLoggerClient({ endpoint: 'https://app.vanraso.com', apiKey: 'zk_...' })
 zl.log({ severity: 'info', message: 'job finished', fields: { jobId: 42 } })
 zl.log({ severity: 'error', message: 'job failed', error: err })
 await zl.close()   // flush on shutdown
@@ -60,14 +62,14 @@ transient failures (429 honoring `Retry-After`, 5xx, network) with exponential b
 drop with a counter (`client.dropped`) when the queue overflows or retries exhaust. Timers are
 `unref`ed — the SDK never keeps your process alive. Every entry is enriched with
 `environment`, `machineName`, `release` (nearest package.json), and `commitSha`
-(`GIT_COMMIT`/`COMMIT_SHA` env vars) — the inputs to ZipLogger's git regression detection.
+(`GIT_COMMIT`/`COMMIT_SHA` env vars) — the inputs to Vanraso's git regression detection.
 
 ## Bot Protection (Express, Connect, plain `http`)
 
 Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
-configure in ZipLogger (**Bot Protection** in the app). The browser SDK observes how a visitor behaves;
-ZipLogger scores it and issues a short-lived signed token; this middleware checks that token locally
-against your site's public keys. Nothing on the request path waits on ZipLogger.
+configure in Vanraso (**Bot Protection** in the app). The browser SDK observes how a visitor behaves;
+Vanraso scores it and issues a short-lived signed token; this middleware checks that token locally
+against your site's public keys. Nothing on the request path waits on Vanraso.
 
 ```js
 const express = require('express');
@@ -76,20 +78,20 @@ const { botProtection } = require('ziplogger/express');
 const app = express();
 app.use(botProtection({
   apiKey: process.env.ZIPLOGGER_BOTPROTECT_KEY,   // a key with the "botprotect" scope: secret, server only
-  policyCachePath: '/var/cache/myapp/zl-policy.json', // keeps enforcing across a restart while ZipLogger is down
+  policyCachePath: '/var/cache/myapp/zl-policy.json', // keeps enforcing across a restart while Vanraso is down
 }));
 ```
 
-- Rules, modes (Disabled / Monitor / Enforce), thresholds and exclusions all live in ZipLogger; the
+- Rules, modes (Disabled / Monitor / Enforce), thresholds and exclusions all live in Vanraso; the
   middleware polls the policy (ETag, 30 s) and reports aggregated decisions once a minute.
 - **Monitor** never blocks: it records what would have happened, so you can check the impact first.
-- Browsers without a token are sent to ZipLogger's verification page and come back with one; API
+- Browsers without a token are sent to Vanraso's verification page and come back with one; API
   calls get `401 {"error":"bot_verification_required","verifyUrl":…}`; bots get `403` (your block page
   for browsers, JSON for APIs).
 - A client-supplied `actor.type` or score is never trusted: only a token signed for your workspace,
   site, browser session and user agent counts, and it expires within minutes.
 - `failModeWithoutPolicy: 'closed'` answers 503 if no policy was ever loaded; each rule has its own
-  fail mode for when ZipLogger is unreachable later.
+  fail mode for when Vanraso is unreachable later.
 - Behind a reverse proxy you control, set `trustProxy: true` (one proxy) or the number of proxies in front
   of the app, so the client IP and scheme come from `X-Forwarded-*`. The IP is read from the right of
   `X-Forwarded-For`; entries a client adds itself are never trusted.
@@ -109,7 +111,7 @@ When a release is known (option, `ZIPLOGGER_RELEASE`, or the nearest package.jso
 session per process to `/ingest/v1/sessions`: when it starts, at its first error-level log, when it ends normally
 (`close()`, or the event loop draining) and as **crashed** when an uncaught exception or unhandled rejection is about
 to end the process. The crash update is sent synchronously by a short-lived child process (at most 3 seconds) through
-`uncaughtExceptionMonitor`, so how your process crashes does not change. ZipLogger shows crash-free sessions per release
+`uncaughtExceptionMonitor`, so how your process crashes does not change. Vanraso shows crash-free sessions per release
 under Issues → Releases.
 
 ```js
@@ -147,5 +149,5 @@ npx ziplogger symbols upload "$DWARF_DSYM_FOLDER_PATH"
 content. The command waits for the server to process the files and exits 1 when none was stored.
 
 `releases new` sends `git rev-parse HEAD` and `git log <previous release's commit>..HEAD`. In a shallow clone it
-sends only the commit and ZipLogger reads the range from the connected GitHub or GitLab repository. `ziplogger --help`
+sends only the commit and Vanraso reads the range from the connected GitHub or GitLab repository. `ziplogger --help`
 lists every option; [docs/releases.md](../docs/releases.md) has the details.

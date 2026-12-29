@@ -10,8 +10,8 @@
   <packaging>jar</packaging>
 
   <name>ziplogger</name>
-  <description>ZipLogger Java SDK: JDK-only client with a java.util.logging handler (batching, retries, backpressure, automatic enrichment), plus an optional Jakarta Servlet filter for ZipLogger Bot Protection.</description>
-  <url>https://ziplogger.ai</url>
+  <description>Vanraso Java SDK: JDK-only client with a java.util.logging handler (batching, retries, backpressure, automatic enrichment), plus an optional Jakarta Servlet filter for Vanraso Bot Protection.</description>
+  <url>https://vanraso.com</url>
 
   <licenses>
     <license>
@@ -24,8 +24,8 @@
   <developers>
     <developer>
       <id>ziplogger</id>
-      <name>ZipLogger</name>
-      <url>https://ziplogger.ai</url>
+      <name>Vanraso</name>
+      <url>https://vanraso.com</url>
     </developer>
   </developers>
 

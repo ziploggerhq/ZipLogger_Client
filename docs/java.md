@@ -21,7 +21,7 @@ implementation("dev.ziplogger:ziplogger:0.5.0")
 
 ```java
 var client = new ZipLoggerClient(new ZipLoggerClient.Options(
-    "https://app.ziplogger.ai", System.getenv("ZIPLOGGER_API_KEY")));
+    "https://app.vanraso.com", System.getenv("ZIPLOGGER_API_KEY")));
 
 client.log(new ZipLoggerClient.Entry()
     .message("order created")
@@ -40,7 +40,7 @@ when you need them.
 Configure enrichment and delivery on `Options` before constructing the client:
 
 ```java
-var options = new ZipLoggerClient.Options("https://app.ziplogger.ai", apiKey);
+var options = new ZipLoggerClient.Options("https://app.vanraso.com", apiKey);
 options.source = "orders-api";
 options.release = "2026.8.1";
 options.tags = List.of("payments");
@@ -72,7 +72,7 @@ message per order.
 
 ### Level mapping
 
-| JUL level | ZipLogger severity |
+| JUL level | Vanraso severity |
 |---|---|
 | `SEVERE` | `error` |
 | `WARNING` | `warn` |
@@ -132,7 +132,7 @@ public final class ZipLoggerAppender extends AppenderBase<ILoggingEvent> {
 
 ```xml
 <appender name="ZIPLOGGER" class="com.yourco.logging.ZipLoggerAppender">
-  <endpoint>https://app.ziplogger.ai</endpoint>
+  <endpoint>https://app.vanraso.com</endpoint>
   <apiKey>${ZIPLOGGER_API_KEY}</apiKey>
   <source>orders-api</source>
 </appender>
@@ -201,7 +201,7 @@ NDJSON batches (default 100 per request, 2 s linger) to `/ingest/v1/logs`, retry
 (`client.dropped()`) when the queue overflows or retries exhaust.
 
 Enrichment (`environment`, `machineName`, `release`, `commitSha`, from `Options` or the standard
-`ZIPLOGGER_*` and `GIT_COMMIT` variables) feeds ZipLogger's git regression detection.
+`ZIPLOGGER_*` and `GIT_COMMIT` variables) feeds Vanraso's git regression detection.
 
 ## Options
 
@@ -238,11 +238,11 @@ See the [configuration reference](configuration.md).
 
 ## Tracing
 
-Use the OpenTelemetry Java agent, which needs no code change, and point it at ZipLogger:
+Use the OpenTelemetry Java agent, which needs no code change, and point it at Vanraso:
 
 ```bash
 java -javaagent:opentelemetry-javaagent.jar \
-     -Dotel.exporter.otlp.endpoint=https://app.ziplogger.ai \
+     -Dotel.exporter.otlp.endpoint=https://app.vanraso.com \
      -Dotel.exporter.otlp.headers=X-Api-Key=zk_... \
      -Dotel.service.name=orders-api \
      -jar app.jar
@@ -254,13 +254,13 @@ gives you trace-linked logs for free. See [tracing](tracing.md).
 ## Bot Protection middleware
 
 `ZipLoggerBotProtectionFilter` blocks or challenges automated traffic on the paths you choose, using the rules you
-configure in ZipLogger (**Bot Protection** in the app). It is a Jakarta Servlet filter, so it covers Spring Boot 3, Tomcat 10+, and Jetty 11+. It ships in the same artifact
+configure in Vanraso (**Bot Protection** in the app). It is a Jakarta Servlet filter, so it covers Spring Boot 3, Tomcat 10+, and Jetty 11+. It ships in the same artifact
 (0.5.0 and later). `jakarta.servlet-api` is a `provided`, optional dependency, so the logging client still adds
 nothing to your dependency tree.
 
 The filter downloads your site's protection policy (rules and public keys) and keeps it current. Each request is
 decided locally by checking the visitor's short-lived verification token against those keys, so nothing on the
-request path waits on ZipLogger. Counters and samples are reported about once a minute. Tokens are never reported.
+request path waits on Vanraso. Counters and samples are reported about once a minute. Tokens are never reported.
 
 The key is a **server secret with the `botprotect` scope**. It is not your ingestion key, and it must never reach a
 browser. Keep it in an environment variable or your secret store.
@@ -312,8 +312,8 @@ Spring Boot registers it a second time.
 | Option | Default | Purpose |
 |---|---|---|
 | `apiKey` | required | Key with the `botprotect` scope, sent as `X-Api-Key`. Without it nothing is enforced and a warning is logged |
-| `endpoint` | `https://app.ziplogger.ai` | ZipLogger base URL |
-| `policyCachePath` | none | File for the last good policy, written atomically. After a restart while ZipLogger is unreachable, the cached policy is still enforced |
+| `endpoint` | `https://app.vanraso.com` | Vanraso base URL |
+| `policyCachePath` | none | File for the last good policy, written atomically. After a restart while Vanraso is unreachable, the cached policy is still enforced |
 | `failModeWithoutPolicy` | `open` | Before any policy has ever loaded: `open` lets requests through, `closed` answers 503 with `Retry-After: 30` |
 | `alwaysAllowPaths` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Patterns that are never evaluated |
 | `verifyCrawlers` | `true` | Reverse and forward DNS check of a crawler that claims to be, say, Googlebot. Runs only when the matching rule allows a crawler category. 1.5 s timeout, cached |
@@ -343,7 +343,7 @@ Leave `trustProxy` off when the container already resolves the client address, f
   other clients get `403` JSON.
 
 Rules in **monitor mode never block or challenge**. They only record what they would have done
-(`would_block`, `would_challenge`), so you can watch a rule before you enforce it. If ZipLogger is unreachable,
+(`would_block`, `would_challenge`), so you can watch a rule before you enforce it. If Vanraso is unreachable,
 the last known policy stays in force and each rule's own fail mode applies to unverified visitors. Any error inside
 the filter is logged and reported, and the request is let through: a bug in protection never takes your site down.
 

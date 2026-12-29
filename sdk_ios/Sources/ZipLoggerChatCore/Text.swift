@@ -65,7 +65,7 @@ package enum ChatText {
     /// letter is left to tell the direction: a label takes such a line for one from the left, also in a Hebrew app.
     package static func line(_ text: String, rightToLeft: Bool) -> String { rightToLeft ? "\u{200F}" + text : text }
 
-    /// At most 5,000 characters as ZipLogger counts them (UTF-16), and never half a character.
+    /// At most 5,000 characters as Vanraso counts them (UTF-16), and never half a character.
     package static func cut(_ text: String, to length: Int = longest) -> String {
         guard text.utf16.count > length else { return text }
         var out = ""
@@ -85,7 +85,7 @@ package enum ChatText {
         text.utf16.count <= 320 && text.range(of: "^[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*\\z", options: .regularExpression) != nil
     }
 
-    /// An id as the device and ZipLogger make them: 8 to 64 letters, digits or dashes.
+    /// An id as the device and Vanraso make them: 8 to 64 letters, digits or dashes.
     package static func isId(_ text: String) -> Bool { (8...64).contains(text.utf8.count) && text.utf8.allSatisfy { UInt8(ascii: "a")...UInt8(ascii: "z") ~= $0 || UInt8(ascii: "A")...UInt8(ascii: "Z") ~= $0 || UInt8(ascii: "0")...UInt8(ascii: "9") ~= $0 || $0 == UInt8(ascii: "-") } }
 
     /// A short name for something that is not to be kept or shown itself. The same as in the browser SDK.

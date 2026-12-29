@@ -1,7 +1,7 @@
 # Log shippers (Fluent Bit / Vector)
 
 For apps you cannot modify, tail files and container output with a log shipper. Both talk to the
-plain NDJSON endpoint, so no ZipLogger-specific plugin is needed.
+plain NDJSON endpoint, so no Vanraso-specific plugin is needed.
 
 Three rules cover almost every problem people hit:
 
@@ -9,7 +9,7 @@ Three rules cover almost every problem people hit:
    source already calls it `message`.
 2. **Unknown top-level keys are dropped.** Metadata must be nested under `fields` to be searchable.
    This is the one that silently loses pod names and container ids.
-3. **Set `severity` yourself.** Anything ZipLogger does not recognize becomes `info`, so an
+3. **Set `severity` yourself.** Anything Vanraso does not recognize becomes `info`, so an
    unmapped pipeline turns your errors into info-level noise and no alert ever fires.
 
 ## Fluent Bit
@@ -20,7 +20,7 @@ Three rules cover almost every problem people hit:
     Path   /var/log/app/*.log
     Tag    app
 
-# the tail input emits "log"; ZipLogger expects "message"
+# the tail input emits "log"; Vanraso expects "message"
 [FILTER]
     Name   modify
     Match  *
@@ -29,7 +29,7 @@ Three rules cover almost every problem people hit:
 [OUTPUT]
     Name             http
     Match            *
-    Host             app.ziplogger.ai
+    Host             app.vanraso.com
     Port             443
     TLS              On
     URI              /ingest/v1/logs
@@ -77,7 +77,7 @@ level:
 
 ### Nesting metadata into fields
 
-Kubernetes and Docker filters add top-level keys, which ZipLogger ignores. Nest them so they become
+Kubernetes and Docker filters add top-level keys, which Vanraso ignores. Nest them so they become
 searchable:
 
 ```ini
@@ -86,7 +86,7 @@ searchable:
     Match  kube.*
     Merge_Log On
 
-# move everything except the fields ZipLogger knows into fields{}
+# move everything except the fields Vanraso knows into fields{}
 [FILTER]
     Name         nest
     Match        *
@@ -176,7 +176,7 @@ spec:
 [OUTPUT]
     Name    http
     Match   *
-    Host    app.ziplogger.ai
+    Host    app.vanraso.com
     Port    443
     TLS     On
     URI     /ingest/v1/logs
@@ -206,7 +206,7 @@ source = '''
 [sinks.ziplogger]
 type = "http"
 inputs = ["shape"]
-uri = "https://app.ziplogger.ai/ingest/v1/logs"
+uri = "https://app.vanraso.com/ingest/v1/logs"
 encoding.codec = "json"
 framing.method = "newline_delimited"
 request.headers.X-Api-Key = "zk_..."
@@ -235,7 +235,7 @@ if err == null {
   .severity = "info"
 }
 
-# ZipLogger accepts debug/info/warn/error/fatal; anything else becomes info
+# Vanraso accepts debug/info/warn/error/fatal; anything else becomes info
 if .severity == "warning" { .severity = "warn" }
 if .severity == "critical" || .severity == "crit" { .severity = "fatal" }
 if !includes(["debug","info","warn","error","fatal"], .severity) { .severity = "info" }
@@ -258,7 +258,7 @@ Add batching and compression at the sink for volume:
 [sinks.ziplogger]
 type = "http"
 inputs = ["shape"]
-uri = "https://app.ziplogger.ai/ingest/v1/logs"
+uri = "https://app.vanraso.com/ingest/v1/logs"
 encoding.codec = "json"
 framing.method = "newline_delimited"
 compression = "gzip"

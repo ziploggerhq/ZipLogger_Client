@@ -9,7 +9,7 @@
   <version>1.0.0</version>
   <packaging>jar</packaging>
   <name>northwind-payments</name>
-  <description>ZipLogger demo: Java payments service logging through java.util.logging</description>
+  <description>Vanraso demo: Java payments service logging through java.util.logging</description>
 
   <properties>
     <maven.compiler.release>17</maven.compiler.release>

@@ -160,7 +160,7 @@ internal class Engine(
         askSoon(50)
     }
 
-    // ---- talking to ZipLogger ------------------------------------------------------------------------------------------------
+    // ---- talking to Vanraso ------------------------------------------------------------------------------------------------
 
     private suspend fun post(path: String, body: JSONObject): Answer =
         transport.ask(path, body.put("anonymousId", anonymousId).with("userId", userId).with("userHash", if (userId != null) userHash else null).put("platform", "android").with("appVersion", setup.appVersion))

@@ -1,4 +1,4 @@
-"""ZipLogger Python SDK — a standard-library-only logging handler.
+"""Vanraso Python SDK — a standard-library-only logging handler.
 
 Usage::
 
@@ -6,7 +6,7 @@ Usage::
     from ziplogger import ZipLoggerHandler
 
     logging.getLogger().addHandler(ZipLoggerHandler(
-        endpoint="https://app.ziplogger.ai",
+        endpoint="https://app.vanraso.com",
         api_key="zk_...",
     ))
 """

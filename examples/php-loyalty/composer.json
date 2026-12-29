@@ -1,6 +1,6 @@
 {
   "name": "northwind/loyalty",
-  "description": "Northwind Coffee loyalty service: a ZipLogger PHP SDK demo.",
+  "description": "Northwind Coffee loyalty service: a Vanraso PHP SDK demo.",
   "type": "project",
   "license": "MIT",
   "require": {

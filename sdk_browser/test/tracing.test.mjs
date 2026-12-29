@@ -32,7 +32,7 @@ const FAILURES = {
   '/api/huge': { status: 500, type: 'application/json', chunks: [`{"message":"${'y'.repeat(6000)}`, `${'y'.repeat(6000)}"}`] },
 }
 
-// Two servers on purpose: ZipLogger ingest on one origin, the app's own API on another. Requests
+// Two servers on purpose: Vanraso ingest on one origin, the app's own API on another. Requests
 // to the ingest origin are never instrumented (the SDK does not trace its own shipping), so the
 // API has to live elsewhere for propagation to happen — exactly as in a real deployment.
 let ingest, api, requests, apiRequests, originalFetch

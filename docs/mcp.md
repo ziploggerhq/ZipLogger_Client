@@ -1,6 +1,6 @@
 # MCP server
 
-ZipLogger is an MCP (Model Context Protocol) server, so AI coding assistants can query your
+Vanraso is an MCP (Model Context Protocol) server, so AI coding assistants can query your
 workspace directly. Ask "why is checkout failing in prod?" and the assistant searches your logs,
 clusters error patterns, walks trace waterfalls, and reads regression analyses on its own, instead
 of asking you to paste log lines into a chat window.
@@ -10,7 +10,7 @@ Read-only, authenticated with a workspace ingestion key.
 ## Connect
 
 ```bash
-claude mcp add ziplogger --transport http https://app.ziplogger.ai/mcp \
+claude mcp add ziplogger --transport http https://app.vanraso.com/mcp \
   --header "X-Api-Key: zk_..."
 ```
 
@@ -21,7 +21,7 @@ Any MCP client that speaks streamable HTTP works the same way. The generic form:
   "mcpServers": {
     "ziplogger": {
       "type": "http",
-      "url": "https://app.ziplogger.ai/mcp",
+      "url": "https://app.vanraso.com/mcp",
       "headers": { "X-Api-Key": "zk_..." }
     }
   }
@@ -94,7 +94,7 @@ it can read the suspect commit's diff and the failing stack frame together.
 
 | Symptom | Check |
 |---|---|
-| `Unauthorized: send your ZipLogger API key in the X-Api-Key header` | The header is `X-Api-Key`. Some clients need it quoted exactly as `"X-Api-Key: zk_..."`. |
-| Unauthorized with a key that used to work | The key needs the **read** scope. Keys are ingest-only unless you tick *Can read data* when creating them, because an ingest key is published in every browser bundle that reports to ZipLogger and must not be able to read your logs back. Create a new key with read access under **Settings → API keys** and use that one here. |
+| `Unauthorized: send your Vanraso API key in the X-Api-Key header` | The header is `X-Api-Key`. Some clients need it quoted exactly as `"X-Api-Key: zk_..."`. |
+| Unauthorized with a key that used to work | The key needs the **read** scope. Keys are ingest-only unless you tick *Can read data* when creating them, because an ingest key is published in every browser bundle that reports to Vanraso and must not be able to read your logs back. Create a new key with read access under **Settings → API keys** and use that one here. |
 | Tools listed but every call is empty | The key belongs to a workspace with no data in the window. Widen `hours`. |
-| Assistant does not use the tools | Mention ZipLogger explicitly in the prompt, or confirm the server is connected in your client. |
+| Assistant does not use the tools | Mention Vanraso explicitly in the prompt, or confirm the server is connected in your client. |

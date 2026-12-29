@@ -5,7 +5,7 @@ import org.json.JSONObject
 import kotlin.math.max
 
 /**
- * Tells ZipLogger which device may get notifications, and for whom. What ties the device to conversations is the chat's secret
+ * Tells Vanraso which device may get notifications, and for whom. What ties the device to conversations is the chat's secret
  * (`chatToken`): a user id alone never makes a device get anybody's answers.
  */
 internal class Push(
@@ -66,7 +66,7 @@ internal class Push(
 
     fun stop() { stopped = true; timer?.invoke(); timer = null }
 
-    /** Null when ZipLogger knows everything, or said no for good; else the answer that did not come. */
+    /** Null when Vanraso knows everything, or said no for good; else the answer that did not come. */
     private suspend fun run(): Answer? {
         for (t in leaving) {
             val r = post("/engage/v1/push/unsubscribe", JSONObject().put("endpoint", t))

@@ -1,7 +1,7 @@
 # Northwind Coffee — one demo service per SDK
 
-Eight small services for a fictional coffee roastery, one in each language ZipLogger
-supports. They exist for two reasons: to show what ZipLogger looks like with live data
+Eight small services for a fictional coffee roastery, one in each language Vanraso
+supports. They exist for two reasons: to show what Vanraso looks like with live data
 in every language, and to prove each published SDK actually works by running it.
 
 Every service installs its SDK from the public registry, so what runs here is exactly
@@ -13,7 +13,7 @@ a plain `docker compose up`.
 | Service | Language | SDK | What it demonstrates |
 |---|---|---|---|
 | [checkout](dotnet-checkout) | .NET 8 | `ZipLogger.Extensions.Logging`, `ZipLogger.Metrics.AspNetCore` | `ILogger` shipping unchanged, request duration/route/status as metrics, and `IEventTracker` for server-authoritative revenue |
-| [orders](node-orders) | Node.js 22 | `ziplogger` via Pino transport | adopting ZipLogger without changing a single logging call |
+| [orders](node-orders) | Node.js 22 | `ziplogger` via Pino transport | adopting Vanraso without changing a single logging call |
 | [recommendations](python-recommendations) | Python 3.12 | `ziplogger` logging handler | `extra={...}` becoming searchable fields, `exc_info` becoming a stack trace |
 | [inventory](go-inventory) | Go 1.22 | `sdk_go` slog handler | `log/slog` as the interface, errors mapped to exception fields |
 | [payments](java-payments) | Java 17 | `dev.ziplogger:ziplogger` JUL handler | attaching to `java.util.logging` in one line |
@@ -25,7 +25,7 @@ a plain `docker compose up`.
 
 Each service contains one deliberate defect, and it is a real one: a line that actually
 throws, not a hand-written error string. That matters because it makes the demo honest.
-The stack trace ZipLogger receives points at a real line in a real commit in this
+The stack trace Vanraso receives points at a real line in a real commit in this
 repository, so "which commit broke this?" resolves to an actual change.
 
 - **recommendations** divides by the basket total, which is zero for a wholesale shopper
@@ -77,7 +77,7 @@ data. `DEMO_INTERVAL_SECONDS` controls the pace.
 ## Two API keys, on purpose
 
 The storefront key ends up in page source, because anything a browser sends is visible to
-whoever opens devtools. That is inherent to browser telemetry, not a ZipLogger limitation.
+whoever opens devtools. That is inherent to browser telemetry, not a Vanraso limitation.
 Use a key dedicated to browser traffic, scoped to the workspace you are willing to have
 public, and keep the server key separate. The compose file requires both and refuses to
 start without them rather than silently sharing one.
@@ -113,4 +113,4 @@ anyone cloning the repository would.
 
 It also sets `AddFilter("Microsoft", LogLevel.Warning)`. Left at the default, ASP.NET
 Core's own Information-level request logging outnumbers the application's own lines
-several to one, which is worth knowing before you point a real service at ZipLogger.
+several to one, which is worth knowing before you point a real service at Vanraso.

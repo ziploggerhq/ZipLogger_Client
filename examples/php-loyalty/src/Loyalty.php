@@ -10,7 +10,7 @@ namespace Northwind\Loyalty;
  * The interesting part for a demo is not the arithmetic, it is what the logs look like when it
  * goes wrong. Guests earn no points, so the "how much do I need to spend to reach Bronze" figure
  * divides by zero for them. That is a real DivisionByZeroError from a real line in this file, so
- * the stack trace ZipLogger receives resolves to an actual commit in this repository.
+ * the stack trace Vanraso receives resolves to an actual commit in this repository.
  */
 final class Loyalty
 {

@@ -1,8 +1,8 @@
 # Distributed tracing
 
-ZipLogger accepts OpenTelemetry traces on the standard OTLP/HTTP path, authenticated with the same
+Vanraso accepts OpenTelemetry traces on the standard OTLP/HTTP path, authenticated with the same
 ingestion key as logs. No collector is required: point your service's exporter straight at
-ZipLogger and the Traces page shows the waterfall.
+Vanraso and the Traces page shows the waterfall.
 
 Tracing answers a different question from logging. A log line tells you something failed; a trace
 tells you where the request was when it failed and what it was waiting on.
@@ -10,8 +10,8 @@ tells you where the request was when it failed and what it was waiting on.
 ## Endpoint
 
 ```
-POST https://app.ziplogger.ai/v1/traces
-POST https://app.ziplogger.ai/ingest/v1/otlp/traces     (alias)
+POST https://app.vanraso.com/v1/traces
+POST https://app.vanraso.com/ingest/v1/otlp/traces     (alias)
 X-Api-Key: zk_...
 Content-Type: application/x-protobuf   (or application/json)
 ```
@@ -19,13 +19,13 @@ Content-Type: application/x-protobuf   (or application/json)
 Both accept a standard `ExportTraceServiceRequest`, optionally gzip-encoded. Any OTel SDK or
 Collector can export to it.
 
-## Point an OTel SDK at ZipLogger
+## Point an OTel SDK at Vanraso
 
 The exporter appends `/v1/traces` to the endpoint itself, so give it the origin only:
 
 ```bash
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-OTEL_EXPORTER_OTLP_ENDPOINT=https://app.ziplogger.ai
+OTEL_EXPORTER_OTLP_ENDPOINT=https://app.vanraso.com
 OTEL_EXPORTER_OTLP_HEADERS=X-Api-Key=zk_...
 OTEL_SERVICE_NAME=orders-api
 OTEL_RESOURCE_ATTRIBUTES=service.version=2026.8.1,deployment.environment=production
@@ -70,15 +70,15 @@ java -javaagent:opentelemetry-javaagent.jar -jar app.jar
 ```
 
 Go has no auto-instrumentation agent, so wire the OTLP trace exporter and the `otelhttp` or
-`otelgin` middleware in code, then keep using the ZipLogger `slog` handler for logs.
+`otelgin` middleware in code, then keep using the Vanraso `slog` handler for logs.
 
 ## Or via the OTel Collector
 
 ```yaml
 exporters:
   otlphttp/ziplogger:
-    logs_endpoint: https://app.ziplogger.ai/v1/logs
-    traces_endpoint: https://app.ziplogger.ai/v1/traces
+    logs_endpoint: https://app.vanraso.com/v1/logs
+    traces_endpoint: https://app.vanraso.com/v1/traces
     headers: { X-Api-Key: "zk_..." }
     compression: gzip
 
@@ -94,7 +94,7 @@ service:
 
 ## How OTLP spans map
 
-| OTLP | ZipLogger |
+| OTLP | Vanraso |
 |---|---|
 | `traceId` / `spanId` / `parentSpanId` | same, as lowercase hex |
 | `name` | span name, the operation shown in the waterfall |
@@ -110,8 +110,8 @@ Span attributes are the searchable dimensions on the Traces page, and the ones t
 can filter on (method, route, status code, user agent, and anything else you set).
 
 **Self-telemetry is dropped.** If your HTTP-client instrumentation traces its own calls to
-ZipLogger, those client spans are noise about the act of shipping telemetry. Client spans whose
-`url.full` points at the ZipLogger host are discarded on arrival, so your waterfalls stay clean.
+Vanraso, those client spans are noise about the act of shipping telemetry. Client spans whose
+`url.full` points at the Vanraso host are discarded on arrival, so your waterfalls stay clean.
 
 ## Correlating logs with traces
 
@@ -189,7 +189,7 @@ just one request, can be traced across services. See the
 
 ## Sampling
 
-ZipLogger has no server-side sampling, because the SDK is the right place for it: a span you never
+Vanraso has no server-side sampling, because the SDK is the right place for it: a span you never
 export costs nothing. Use the standard OTel knobs.
 
 ```bash
@@ -205,7 +205,7 @@ them.
 
 | Symptom | Check |
 |---|---|
-| No traces at all | The exporter endpoint is the **origin** (`https://app.ziplogger.ai`); the SDK appends `/v1/traces`. Setting the full path yields `/v1/traces/v1/traces`. |
+| No traces at all | The exporter endpoint is the **origin** (`https://app.vanraso.com`); the SDK appends `/v1/traces`. Setting the full path yields `/v1/traces/v1/traces`. |
 | `401` | The key travels as `OTEL_EXPORTER_OTLP_HEADERS=X-Api-Key=zk_...`, with no `Bearer` prefix. |
 | `415` | Content type must be `application/x-protobuf` or `application/json`. |
 | Service shows as `unknown` | Set `OTEL_SERVICE_NAME` or the `service.name` resource attribute. |

@@ -519,7 +519,7 @@ export class SessionReplayController {
     this._buffer = []
     this._bufferBytes = 0
     if (typeof console !== 'undefined' && console.debug)
-      console.debug(`ZipLogger session replay ${what}; replay is off for this session.`, err)
+      console.debug(`Vanraso session replay ${what}; replay is off for this session.`, err)
   }
 
   _recorderError(err) {

@@ -5,21 +5,21 @@ require_relative "lib/ziplogger/version"
 Gem::Specification.new do |spec|
   spec.name = "ziplogger"
   spec.version = Ziplogger::VERSION
-  spec.authors = ["ZipLogger"]
+  spec.authors = ["Vanraso"]
   spec.email = ["support@ziplogger.ai"]
 
-  spec.summary = "Ruby SDK for ZipLogger: batching, retries, backpressure, and automatic enrichment."
-  spec.description = "Ruby client and ::Logger for ZipLogger (https://ziplogger.ai). A logging call never " \
+  spec.summary = "Ruby SDK for Vanraso: batching, retries, backpressure, and automatic enrichment."
+  spec.description = "Ruby client and ::Logger for Vanraso (https://vanraso.com). A logging call never " \
                      "blocks and never raises: entries buffer in a bounded queue and ship as NDJSON batches " \
                      "with retry and backoff (429-aware), drop-on-backpressure, and automatic enrichment " \
                      "(source, release, commit SHA, environment, hostname). Optional Rack middleware for " \
-                     "ZipLogger Bot Protection (require \"ziplogger/bot_protection\"). Standard library only."
-  spec.homepage = "https://ziplogger.ai"
+                     "Vanraso Bot Protection (require \"ziplogger/bot_protection\"). Standard library only."
+  spec.homepage = "https://vanraso.com"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.0"
 
   spec.metadata = {
-    "homepage_uri" => "https://ziplogger.ai",
+    "homepage_uri" => "https://vanraso.com",
     "source_code_uri" => "https://github.com/ziploggerhq/ZipLogger_Client/tree/main/sdk_ruby",
     "documentation_uri" => "https://github.com/ziploggerhq/ZipLogger_Client/blob/main/docs/ruby.md",
     "changelog_uri" => "https://github.com/ziploggerhq/ZipLogger_Client/blob/main/sdk_ruby/CHANGELOG.md",

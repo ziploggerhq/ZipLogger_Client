@@ -1,4 +1,4 @@
-// Web push: permission (only ever asked for in answer to a click), the subscription, and keeping ZipLogger's copy of it current.
+// Web push: permission (only ever asked for in answer to a click), the subscription, and keeping Vanraso's copy of it current.
 const STORE = 'zl_eng_push'
 const RESEND_MS = 7 * 86_400_000
 
@@ -45,7 +45,7 @@ export class PushClient {
       const registration = await this._registration(true)
       const sub = await this._subscribe(registration)
       const r = await this._send(sub)
-      return r.ok ? { status: 'subscribed' } : { status: 'failed', error: r.message || 'ZipLogger did not accept the subscription.' }
+      return r.ok ? { status: 'subscribed' } : { status: 'failed', error: r.message || 'Vanraso did not accept the subscription.' }
     } catch (e) { return { status: 'failed', error: String(e?.message || e) } }
   }
 

@@ -11,7 +11,7 @@ export interface SessionReplayOptions {
   enabled?: boolean
   /**
    * Share of sessions to record, 0..1, decided once per session (deterministic on the session
-   * id, so a reload keeps the same decision). Default 1. A rate set in ZipLogger → Settings →
+   * id, so a reload keeps the same decision). Default 1. A rate set in Vanraso → Settings →
    * Session replay wins over this value.
    */
   sampleRate?: number
@@ -74,7 +74,7 @@ export interface SessionReplayController {
 }
 
 export interface BrowserOptions {
-  /** Your ZipLogger origin, e.g. "https://app.ziplogger.ai" (or your own host if
+  /** Your Vanraso origin, e.g. "https://app.vanraso.com" (or your own host if
    *  you self-host). Paths are appended for you. */
   endpoint: string
   /** Tenant ingestion API key (zk_...). Use a key dedicated to browser traffic. */
@@ -130,7 +130,7 @@ export interface BrowserOptions {
 export interface TrackOptions {
   /**
    * The request this event happened in: a W3C trace id (32 lowercase hex) or a full `traceparent`
-   * value. Overrides the id inferred from the most recent instrumented fetch. ZipLogger uses it to
+   * value. Overrides the id inferred from the most recent instrumented fetch. Vanraso uses it to
    * correlate the event with the logs and traces of that request.
    */
   requestId?: string | null
@@ -197,13 +197,13 @@ export declare class ZipLoggerBrowser {
    * Record a product-analytics event -- a signup, a checkout, a plan change.
    *
    * Distinct from log(): logs are lines you read when something breaks, events are things people
-   * did, and ZipLogger answers different questions with each. Never blocks, never throws.
+   * did, and Vanraso answers different questions with each. Never blocks, never throws.
    *
    * Values that look like credentials are redacted server-side; do not send passwords, tokens or
    * card numbers as properties.
    *
    * With `instrumentFetch()` active, the event carries the trace id of the most recent instrumented
-   * request (within `requestCorrelationTtlMs`) as `requestId`, so ZipLogger can show the logs and
+   * request (within `requestCorrelationTtlMs`) as `requestId`, so Vanraso can show the logs and
    * traces of the request the event happened in. Pass `options.requestId` to set it explicitly.
    */
   track(name: string, properties?: Record<string, unknown>, options?: TrackOptions): void
@@ -239,7 +239,7 @@ export declare class ZipLoggerBrowser {
     serviceName?: string
     /**
      * Send the session id as W3C `baggage` (`session.id=…`) beside `traceparent`, and on the
-     * browser span as the OpenTelemetry `session.id` attribute (default true). Lets ZipLogger
+     * browser span as the OpenTelemetry `session.id` attribute (default true). Lets Vanraso
      * connect every request of a session across services. Servers must allow the `baggage`
      * header in CORS. Set false to propagate the trace id only.
      */

@@ -27,7 +27,7 @@ module BotProtectionFixtures
   end
 end
 
-# A fake ZipLogger: GET /bot/v1/policy (ETag + 304) and POST /bot/v1/report, on a raw TCPServer
+# A fake Vanraso: GET /bot/v1/policy (ETag + 304) and POST /bot/v1/report, on a raw TCPServer
 # (WEBrick is no longer a default gem). One request per connection.
 class FakeZipLogger
   attr_reader :port, :policy_calls, :policy_statuses, :reports, :keys, :instances, :if_none_match

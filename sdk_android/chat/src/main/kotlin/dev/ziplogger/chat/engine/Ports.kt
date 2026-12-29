@@ -12,7 +12,7 @@ import kotlin.math.min
 // What the engine needs from the outside. Everything here is called, and answers, on one thread: the app's main thread.
 // `suspend` is only the language's own; kotlinx.coroutines is not used, so an app gets no dependency from it.
 
-/** What ZipLogger said. Status 0: nothing, or nothing that can be read. */
+/** What Vanraso said. Status 0: nothing, or nothing that can be read. */
 internal class Answer(val status: Int, val data: JSONObject? = null, val retryAfterMs: Long = 0) {
     val ok get() = status in 200..299
     /** Said no for good: asking the same again in a moment changes nothing. */

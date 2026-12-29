@@ -17,7 +17,7 @@ Two credential types, used for different things:
 | JWT | Everything else: search, traces, metrics, dashboards, billing | `Authorization: Bearer <token>` |
 
 ```bash
-curl -X POST https://app.ziplogger.ai/api/v1/auth/login \
+curl -X POST https://app.vanraso.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"you@company.com","password":"..."}'
 ```
@@ -34,7 +34,7 @@ curl -X POST https://app.ziplogger.ai/api/v1/auth/login \
 Access tokens are short-lived. Exchange the refresh token when one expires:
 
 ```bash
-curl -X POST https://app.ziplogger.ai/api/v1/auth/refresh \
+curl -X POST https://app.vanraso.com/api/v1/auth/refresh \
   -H "Content-Type: application/json" -d '{"refreshToken":"..."}'
 ```
 
@@ -77,7 +77,7 @@ a live index gets slower and less accurate the further you go.
 # Page through an entire day
 AFTER=""
 while : ; do
-  RESP=$(curl -sG https://app.ziplogger.ai/api/v1/logs/search \
+  RESP=$(curl -sG https://app.vanraso.com/api/v1/logs/search \
     -H "Authorization: Bearer $JWT" \
     --data-urlencode "severity=error" \
     --data-urlencode "from=2026-08-24T00:00:00Z" \
@@ -173,7 +173,7 @@ Product-analytics events share the same auth. Every query below accepts the same
 ### Search
 
 ```bash
-curl -s "https://app.ziplogger.ai/api/v1/events/?name=order_placed&prop=plan:eq:pro&size=100" \
+curl -s "https://app.vanraso.com/api/v1/events/?name=order_placed&prop=plan:eq:pro&size=100" \
   -H "Authorization: Bearer $TOKEN"
 # { "total": 1287, "hits": [ ... ], "nextAfter": "..." }   -- pass nextAfter back as `after` to page
 ```
@@ -184,7 +184,7 @@ Every custom property the workspace has ever sent, with the type the index infer
 the mapping, so it is complete and cheap.
 
 ```bash
-curl -s https://app.ziplogger.ai/api/v1/events/properties/keys -H "Authorization: Bearer $TOKEN"
+curl -s https://app.vanraso.com/api/v1/events/properties/keys -H "Authorization: Bearer $TOKEN"
 # [ { "key": "beta", "type": "boolean" }, { "key": "plan", "type": "string" }, { "key": "seats", "type": "number" } ]
 ```
 
@@ -198,7 +198,7 @@ string and listed as a `string` property; send dimensions flat (`cartTotal: 12`,
 Top values of one property under the current filters, for building a filter UI.
 
 ```bash
-curl -s "https://app.ziplogger.ai/api/v1/events/properties/values?property=plan&size=20&from=2026-08-01T00:00:00Z" \
+curl -s "https://app.vanraso.com/api/v1/events/properties/values?property=plan&size=20&from=2026-08-01T00:00:00Z" \
   -H "Authorization: Bearer $TOKEN"
 # { "field": "plan", "buckets": [ { "key": "pro", "count": 812 }, { "key": "free", "count": 475 } ] }
 ```
@@ -212,7 +212,7 @@ field (`name timestamp userId anonymousId sessionId requestId service environmen
 commitSha url page country region city deviceType browser os id`) or `properties.<key>`.
 
 ```bash
-curl -s "https://app.ziplogger.ai/api/v1/events/export.csv?columns=timestamp,name,userId,properties.plan&name=order_placed" \
+curl -s "https://app.vanraso.com/api/v1/events/export.csv?columns=timestamp,name,userId,properties.plan&name=order_placed" \
   -H "Authorization: Bearer $TOKEN" -o events.csv
 ```
 
@@ -232,11 +232,11 @@ same JWT convention. They back the app's own pages, so the shapes track the UI.
 # Fail a deploy if the new release logged errors in its first 10 minutes.
 set -euo pipefail
 
-JWT=$(curl -s -X POST https://app.ziplogger.ai/api/v1/auth/login \
+JWT=$(curl -s -X POST https://app.vanraso.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"$ZL_EMAIL\",\"password\":\"$ZL_PASSWORD\"}" | jq -r .accessToken)
 
-ERRORS=$(curl -sG https://app.ziplogger.ai/api/v1/logs/search \
+ERRORS=$(curl -sG https://app.vanraso.com/api/v1/logs/search \
   -H "Authorization: Bearer $JWT" \
   --data-urlencode "release=$GITHUB_REF_NAME" \
   --data-urlencode "severity=error" \
@@ -252,7 +252,7 @@ This works because the SDKs stamp `release` on every entry automatically. See th
 ## Limits
 
 - API requests are metered per day per plan (5,000 on Free, rising with the plan). See
-  [pricing](https://ziplogger.ai/pricing.html).
+  [pricing](https://vanraso.com/pricing.html).
 - Everything is scoped to the workspace in the token. There is no cross-workspace query.
 - Search covers your plan's retention window. Older data is gone, not merely hidden.
 - Reads consume API requests, not log quota.

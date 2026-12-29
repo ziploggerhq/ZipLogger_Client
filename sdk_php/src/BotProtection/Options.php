@@ -17,7 +17,7 @@ use Throwable;
  */
 final class Options
 {
-    public const DEFAULT_ENDPOINT = 'https://app.ziplogger.ai';
+    public const DEFAULT_ENDPOINT = 'https://app.vanraso.com';
     public const DEFAULT_ALWAYS_ALLOW = ['/health', '/healthz', '/favicon.ico', '/robots.txt'];
 
     /** The clock, in Unix milliseconds (tests pin it). */
@@ -25,7 +25,7 @@ final class Options
 
     /**
      * @param string|null $apiKey a workspace key with the `botprotect` scope. Secret; server-side only.
-     * @param string $endpoint ZipLogger base URL
+     * @param string $endpoint Vanraso base URL
      * @param string|null $policyCachePath file for the last good policy; the state, lock and decision spool
      *        files sit next to it. Default: sys_get_temp_dir()/ziplogger-bot-policy-<hash of the key>.json
      * @param string $failModeWithoutPolicy 'open' or 'closed' while no policy was ever loaded
@@ -34,8 +34,8 @@ final class Options
      * @param bool $diagnosticHeaders add `X-ZipLogger-Protection: <outcome>; <reason>`
      * @param bool|int $trustProxy false: the client IP is REMOTE_ADDR; true: one proxy hop you control; n: n hops.
      *        X-Forwarded-For is then read from the right.
-     * @param string|null $kind reported to ZipLogger (default per entry point: php, php-psr15, php-laravel)
-     * @param string|null $instanceId reported to ZipLogger (default: host name plus a hash of the cache path)
+     * @param string|null $kind reported to Vanraso (default per entry point: php, php-psr15, php-laravel)
+     * @param string|null $instanceId reported to Vanraso (default: host name plus a hash of the cache path)
      * @param LoggerInterface|null $logger where warnings and errors go (default error_log())
      * @param callable|null $now the clock, returning Unix milliseconds
      * @param bool $deferToShutdown under PHP-FPM / LiteSpeed, refresh and report after the response was sent

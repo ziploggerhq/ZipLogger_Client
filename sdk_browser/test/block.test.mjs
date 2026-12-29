@@ -19,7 +19,7 @@ beforeEach(() => { store.clear(); visited.length = 0; at('https://shop.example.c
 
 test('only Bot Protection answers count as a block', () => {
   assert.deepEqual(blockOf(403, { error: 'automated_traffic_blocked' }), { code: 'automated_traffic_blocked', site: null })
-  assert.deepEqual(blockOf(401, { error: 'bot_verification_required', verifyUrl: `https://app.ziplogger.ai/verify?site=${SITE}&return=x` }),
+  assert.deepEqual(blockOf(401, { error: 'bot_verification_required', verifyUrl: `https://app.vanraso.com/verify?site=${SITE}&return=x` }),
     { code: 'bot_verification_required', site: SITE })
   assert.equal(blockOf(403, { error: 'forbidden' }), null)
   assert.equal(blockOf(401, 'automated_traffic_blocked'), null)
@@ -28,7 +28,7 @@ test('only Bot Protection answers count as a block', () => {
 
 test('leaving and coming back: new session, clean address with its hash, and the token', () => {
   store.set('zl_sess', 'sess_old'); store.set('zl_bv', 'old')
-  leaveToVerify(`https://app.ziplogger.ai/verify?site=${SITE}`, NOW)
+  leaveToVerify(`https://app.vanraso.com/verify?site=${SITE}`, NOW)
   const u = new URL(visited[0])
   assert.equal(u.searchParams.get('return'), 'https://shop.example.com/cart?x=1')
   assert.equal(store.has('zl_sess'), false)
@@ -45,11 +45,11 @@ test('a token nobody here asked for, or one that is not human or has expired, is
   assert.equal(takeReturn(NOW), null)
   assert.equal(location.href, 'https://shop.example.com/')
   for (const claims of [{ cls: 'bot' }, { cls: 'human', exp: NOW / 1000 - 1 }]) {
-    at('https://shop.example.com/'); leaveToVerify('https://app.ziplogger.ai/verify?site=x', NOW)
+    at('https://shop.example.com/'); leaveToVerify('https://app.vanraso.com/verify?site=x', NOW)
     at(`https://shop.example.com/?__zlbv=${token(claims)}`)
     assert.equal(takeReturn(NOW), null)
   }
-  at('https://shop.example.com/'); leaveToVerify('https://app.ziplogger.ai/verify?site=x', NOW)
+  at('https://shop.example.com/'); leaveToVerify('https://app.vanraso.com/verify?site=x', NOW)
   at(`https://shop.example.com/?__zlbv=${token({ cls: 'human', exp: NOW / 1000 + 9e5 })}`)
   assert.equal(takeReturn(NOW + 31 * 60_000), null, 'asked too long ago')
 })

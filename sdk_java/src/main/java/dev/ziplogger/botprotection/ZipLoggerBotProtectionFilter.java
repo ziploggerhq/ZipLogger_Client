@@ -22,11 +22,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * ZipLogger Bot Protection for Jakarta Servlet containers (Spring Boot 3, Tomcat 10+, Jetty 11+).
+ * Vanraso Bot Protection for Jakarta Servlet containers (Spring Boot 3, Tomcat 10+, Jetty 11+).
  *
- * <p>The decision is local: a short-lived verification token (ES256 JWS) issued by ZipLogger is checked against the
+ * <p>The decision is local: a short-lived verification token (ES256 JWS) issued by Vanraso is checked against the
  * public keys in the site's protection policy, which this filter downloads with a secret {@code botprotect} API key
- * and keeps current. Nothing on the request path waits on ZipLogger. Monitor-mode rules never block.
+ * and keeps current. Nothing on the request path waits on Vanraso. Monitor-mode rules never block.
  *
  * <pre>{@code
  * servletContext.addFilter("ziplogger-bot-protection", new ZipLoggerBotProtectionFilter(
@@ -63,7 +63,7 @@ public class ZipLoggerBotProtectionFilter implements Filter, AutoCloseable {
             if (client.configured()) {
                 r = client.refreshAsync().thenRun(() -> client.start(client.nextRefreshDelayMs()));
             } else {
-                logger.warning("ZipLogger Bot Protection is not configured (apiKey); no rule is enforced.");
+                logger.warning("Vanraso Bot Protection is not configured (apiKey); no rule is enforced.");
             }
         }
         this.ready = r;
@@ -94,7 +94,7 @@ public class ZipLoggerBotProtectionFilter implements Filter, AutoCloseable {
         try {
             pass = handle(req, res);
         } catch (RuntimeException e) {
-            logger.log(Level.SEVERE, "ZipLogger Bot Protection failed; the request was allowed.", e);
+            logger.log(Level.SEVERE, "Vanraso Bot Protection failed; the request was allowed.", e);
             pass = !res.isCommitted();
         }
         if (pass) chain.doFilter(request, response);
@@ -177,7 +177,7 @@ public class ZipLoggerBotProtectionFilter implements Filter, AutoCloseable {
             recorder.record(decision, method, now.getAsLong());
         } catch (RuntimeException e) {
             // A bug here must not take the site down: let the request through and make the error visible.
-            logger.log(Level.SEVERE, "ZipLogger Bot Protection could not evaluate " + rawPath + "; the request was allowed.", e);
+            logger.log(Level.SEVERE, "Vanraso Bot Protection could not evaluate " + rawPath + "; the request was allowed.", e);
             recorder.error("evaluation failed: " + e.getClass().getSimpleName(), now.getAsLong());
             return true;
         }

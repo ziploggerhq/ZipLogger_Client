@@ -1,6 +1,6 @@
 package dev.ziplogger.chat.engine
 
-/** The times in ZipLogger's answers. java.time is only there from Android 8, and a library cannot ask an app to switch on desugaring. */
+/** The times in Vanraso's answers. java.time is only there from Android 8, and a library cannot ask an app to switch on desugaring. */
 internal object Times {
     private val ISO = Regex("""(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.(\d+))?)?(?:Z|([+-])(\d\d):?(\d\d))""")
     private const val DAY = 86_400_000L

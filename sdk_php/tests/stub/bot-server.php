@@ -1,7 +1,7 @@
 <?php
 
 /**
- * A fake ZipLogger for the Bot Protection tests, run as a router script under `php -S`:
+ * A fake Vanraso for the Bot Protection tests, run as a router script under `php -S`:
  *
  *   GET  /bot/v1/policy  needs X-Api-Key: zk_botprotect; serves tests/fixtures/bot-protection-conformance.json's
  *                        policy with ETag "v<version>", or 304 when If-None-Match matches

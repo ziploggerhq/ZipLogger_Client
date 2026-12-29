@@ -14,8 +14,8 @@ import (
 	"unicode/utf8"
 )
 
-// DefaultEndpoint is the ZipLogger origin used when Options.Endpoint is empty.
-const DefaultEndpoint = "https://app.ziplogger.ai"
+// DefaultEndpoint is the Vanraso origin used when Options.Endpoint is empty.
+const DefaultEndpoint = "https://app.vanraso.com"
 
 // DefaultAlwaysAllowPaths are never evaluated unless Options.AlwaysAllowPaths says otherwise.
 var DefaultAlwaysAllowPaths = []string{"/health", "/healthz", "/favicon.ico", "/robots.txt"}
@@ -27,9 +27,9 @@ type Options struct {
 	// APIKey is a workspace key with the `botprotect` scope. Secret: server-side only. Without it the
 	// middleware logs a warning and enforces nothing.
 	APIKey string
-	// Endpoint is the ZipLogger base URL. Default https://app.ziplogger.ai.
+	// Endpoint is the Vanraso base URL. Default https://app.vanraso.com.
 	Endpoint string
-	// PolicyCachePath is a file for the last good policy, so a restart while ZipLogger is unreachable
+	// PolicyCachePath is a file for the last good policy, so a restart while Vanraso is unreachable
 	// still enforces it. Written atomically (.tmp + rename).
 	PolicyCachePath string
 	// FailModeWithoutPolicy is "open" (default) or "closed": what happens before any policy was ever
@@ -50,7 +50,7 @@ type Options struct {
 	// Logger receives warnings and errors. Default slog.Default().
 	Logger *slog.Logger
 
-	// HTTPClient is used to talk to ZipLogger (proxies, custom TLS, tests). Each request is bounded at 10 s.
+	// HTTPClient is used to talk to Vanraso (proxies, custom TLS, tests). Each request is bounded at 10 s.
 	HTTPClient *http.Client
 	// InstanceID identifies this process. Default "<hostname>-<6 hex>".
 	InstanceID string
@@ -80,7 +80,7 @@ type Protection struct {
 
 // New creates the middleware and starts fetching the policy in the background (see Ready). It returns an
 // error only for an invalid option value; a missing APIKey is logged and the middleware then lets
-// everything through, the same as the other ZipLogger integrations.
+// everything through, the same as the other Vanraso integrations.
 func New(opts Options) (*Protection, error) {
 	switch opts.FailModeWithoutPolicy {
 	case "", "open", "closed":
@@ -127,7 +127,7 @@ func New(opts Options) (*Protection, error) {
 		evaluate:    Evaluate,
 	}
 	if !p.client.Configured() {
-		logger.Warn("ZipLogger Bot Protection is not configured (APIKey); no rule is enforced.")
+		logger.Warn("Vanraso Bot Protection is not configured (APIKey); no rule is enforced.")
 	}
 	p.client.start()
 	return p, nil
@@ -219,7 +219,7 @@ func redirectVerdict(location string, extra ...[2]string) verdict {
 func (p *Protection) decide(r *http.Request) (v verdict) {
 	defer func() {
 		if e := recover(); e != nil {
-			p.logger.Error("ZipLogger Bot Protection failed; the request was allowed.", "panic", fmt.Sprint(e))
+			p.logger.Error("Vanraso Bot Protection failed; the request was allowed.", "panic", fmt.Sprint(e))
 			v = verdict{}
 		}
 	}()
@@ -325,7 +325,7 @@ func (p *Protection) evaluateRequest(r *http.Request, policy *Policy, raw string
 	defer func() {
 		if e := recover(); e != nil {
 			// A bug here must not take the site down: let the request through and make the error visible.
-			p.logger.Error(fmt.Sprintf("ZipLogger Bot Protection could not evaluate %s; the request was allowed.", raw), "panic", fmt.Sprint(e))
+			p.logger.Error(fmt.Sprintf("Vanraso Bot Protection could not evaluate %s; the request was allowed.", raw), "panic", fmt.Sprint(e))
 			p.recorder.Error(fmt.Sprintf("evaluation failed: %T", e), p.now())
 			ok = false
 		}

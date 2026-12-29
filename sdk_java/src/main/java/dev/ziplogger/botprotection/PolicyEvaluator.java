@@ -256,7 +256,7 @@ public final class PolicyEvaluator {
     /**
      * Decides one request: every reading of its path is judged on its own and the strictest verdict is the answer
      * (the earlier reading wins a tie).
-     * @param verificationAvailable whether ZipLogger confirmed the policy recently
+     * @param verificationAvailable whether Vanraso confirmed the policy recently
      * @param verifiedCrawlerCategory the category of a crawler verified by DNS, or null
      */
     public static Decision evaluate(Policy policy, Request request, long nowMs, boolean verificationAvailable, String verifiedCrawlerCategory) {

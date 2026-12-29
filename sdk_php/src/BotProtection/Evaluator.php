@@ -8,7 +8,7 @@ namespace ZipLogger\BotProtection;
  * The decision procedure, a port of the Node.js middleware (bot-protection.js). Pure: the same policy,
  * request, clock and availability always give the same answer. Nothing here touches the network or disk.
  *
- * The policy is the decoded JSON document ZipLogger serves (camelCase keys). A request is an array:
+ * The policy is the decoded JSON document Vanraso serves (camelCase keys). A request is an array:
  * method, path (raw request target), userAgent, clientIp, token, sessionId, automationSecret, otherPaths (the same
  * path as other layers see it) and otherMethods (what else the application may handle it as: a method override).
  */
@@ -223,7 +223,7 @@ final class Evaluator
      * @param array<string, mixed> $request method, path, userAgent, clientIp, token, sessionId, automationSecret,
      *     otherPaths, otherMethods
      * @param int|float $nowMs Unix time in milliseconds
-     * @param bool $verificationAvailable whether ZipLogger was reached recently (see PolicyStore)
+     * @param bool $verificationAvailable whether Vanraso was reached recently (see PolicyStore)
      * @param string|null $verifiedCrawlerCategory the category of a crawler verified by DNS, or null
      */
     public static function evaluate(array $policy, array $request, int|float $nowMs, bool $verificationAvailable = true, ?string $verifiedCrawlerCategory = null): Decision

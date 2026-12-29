@@ -27,7 +27,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        # Only for the stand-in server on this machine. An app that talks to ZipLogger needs nothing here.
+        # Only for the stand-in server on this machine. An app that talks to Vanraso needs nothing here.
         NSAppTransportSecurity: { NSAllowsLocalNetworking: true }
     dependencies: [{ package: ZipLoggerChat }]
   UITests:

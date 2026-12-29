@@ -13,7 +13,7 @@ use ZipLogger\Transport\CurlTransport;
 use ZipLogger\Transport\TransportInterface;
 
 /**
- * ZipLogger PHP SDK: core client.
+ * Vanraso PHP SDK: core client.
  *
  * Mirrors the delivery semantics of the other official SDKs:
  *   - log() never throws; formatting, JSON and network failures are counted, not raised;
@@ -131,7 +131,7 @@ final class Client
             $unknown = array_diff_key($options, self::DEFAULTS);
             if ($unknown !== []) {
                 throw new InvalidArgumentException(
-                    'ZipLogger: unknown option(s): ' . implode(', ', array_keys($unknown))
+                    'Vanraso: unknown option(s): ' . implode(', ', array_keys($unknown))
                     . '. Known: ' . implode(', ', array_keys(self::DEFAULTS))
                 );
             }
@@ -161,11 +161,11 @@ final class Client
 
         $origin = trim((string) ($options['endpoint'] ?? ''));
         if ($origin === '') {
-            throw new InvalidArgumentException('ZipLogger: endpoint is required');
+            throw new InvalidArgumentException('Vanraso: endpoint is required');
         }
         $key = trim((string) ($options['apiKey'] ?? ''));
         if ($key === '') {
-            throw new InvalidArgumentException('ZipLogger: apiKey is required');
+            throw new InvalidArgumentException('Vanraso: apiKey is required');
         }
 
         $trimmed = rtrim($origin, '/');
@@ -202,7 +202,7 @@ final class Client
 
         $given = $options['transport'];
         if ($given !== null && !$given instanceof TransportInterface) {
-            throw new InvalidArgumentException('ZipLogger: transport must implement ' . TransportInterface::class);
+            throw new InvalidArgumentException('Vanraso: transport must implement ' . TransportInterface::class);
         }
         $this->transport = $given ?? new CurlTransport((float) $options['timeout'], (float) $options['connectTimeout']);
 
@@ -341,7 +341,7 @@ final class Client
     // ------------------------------------------------------------------ level mapping
 
     /**
-     * Map PSR-3 / Monolog level names and Monolog numeric levels to ZipLogger severities.
+     * Map PSR-3 / Monolog level names and Monolog numeric levels to Vanraso severities.
      *
      *   debug -> debug; info, notice -> info; warning -> warn; error -> error;
      *   critical, alert, emergency -> fatal. Numbers use Monolog's scale (100..600).

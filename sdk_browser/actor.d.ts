@@ -2,7 +2,7 @@ import type { ZipLoggerBrowser } from './index'
 
 export interface ActorVerdict {
   classification: 'human' | 'bot' | 'unknown'
-  /** 0..1: how sure ZipLogger is of the classification. */
+  /** 0..1: how sure Vanraso is of the classification. */
   confidence: number
   /** 0..1 behavioural human score (the robot score is 1 − this). */
   humanScore: number
@@ -32,7 +32,7 @@ export interface ActorDetectorOptions {
   onVerdict?: (verdict: ActorVerdict) => void
   /**
    * When Bot Protection refuses a request this page made (fetch or XMLHttpRequest), show a popup with a "verify" button
-   * (default true). Its look and texts are set in ZipLogger: Bot Protection → Block page.
+   * (default true). Its look and texts are set in Vanraso: Bot Protection → Block page.
    */
   blockPopup?: boolean
   /** Called for every refused request. Return false to keep the popup from opening this time. */

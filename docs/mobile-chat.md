@@ -1,6 +1,6 @@
 # Chat in iOS and Android apps
 
-People write to you from inside your app, your team answers in ZipLogger under **Engage → Chat**, and the answer arrives in the
+People write to you from inside your app, your team answers in Vanraso under **Engage → Chat**, and the answer arrives in the
 app. The same conversations and the same inbox as the [chat on your website](../sdk_browser/README.md).
 
 | | iOS | Android |
@@ -14,7 +14,7 @@ app. The same conversations and the same inbox as the [chat on your website](../
 
 ## Switch it on
 
-In ZipLogger, **Engage → Settings → Chat**. Until the chat is on there, `isAvailable` is false and `open` shows nothing.
+In Vanraso, **Engage → Settings → Chat**. Until the chat is on there, `isAvailable` is false and `open` shows nothing.
 
 ## Two looks, and you choose
 
@@ -25,9 +25,9 @@ In ZipLogger, **Engage → Settings → Chat**. Until the chat is on there, `isA
 
 Choose in one of two places:
 
-- **In ZipLogger**: Engage → Settings → Chat → **In mobile apps**. It works without a new version of your app, and shows the next time
+- **In Vanraso**: Engage → Settings → Chat → **In mobile apps**. It works without a new version of your app, and shows the next time
   the chat opens after the app heard of it.
-- **In the code**: `look` = native or web. The code wins. The default, auto, follows ZipLogger.
+- **In the code**: `look` = native or web. The code wins. The default, auto, follows Vanraso.
 
 Both looks show the same conversations. Changing the look loses nothing, not even a message that is half written. Both follow the
 system's dark mode when the workspace's theme is "auto"; otherwise they are light or dark as the workspace chose.
@@ -86,7 +86,7 @@ Call `logout()` when somebody signs out: their conversations are not shown any m
 
 ## Notifications about answers
 
-1. Set up APNs and FCM in ZipLogger, under Engage → Settings → Push channels.
+1. Set up APNs and FCM in Vanraso, under Engage → Settings → Push channels.
 2. Your app asks for the permission. The SDK never does.
 3. Hand the device's token to the SDK each time there is one: `setPushToken(token)`. `nil` or `null` stops them.
 4. When a notification is opened, ask the SDK first: `handleNotification(...)` opens the conversation and answers true when it is

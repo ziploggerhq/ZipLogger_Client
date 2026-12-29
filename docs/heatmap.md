@@ -15,7 +15,7 @@ heatmap.setConsent(true)    // connect this to your consent banner
 heatmap.setConsent(false)   // stops, and drops clicks not sent yet
 ```
 
-See them in ZipLogger under **Events → Heatmaps**. When you also use [session replay](session-replay.md), the clicks are
+See them in Vanraso under **Events → Heatmaps**. When you also use [session replay](session-replay.md), the clicks are
 drawn over the page as a replay recorded it; without it, over an outline of the clicked elements.
 
 | Option | Default | |

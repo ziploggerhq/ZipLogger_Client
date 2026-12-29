@@ -17,30 +17,30 @@ const pino = require('pino')
 
 const logger = pino(pino.transport({
   target: 'ziplogger/pino',
-  options: { endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_...' },
+  options: { endpoint: 'https://app.vanraso.com', apiKey: 'zk_...' },
 }))
 
 logger.info({ orderId: 83112, customer: 'acme' }, 'Order created')
-logger.error({ err }, 'Payment failed')   // err.stack becomes ZipLogger's stackTrace
+logger.error({ err }, 'Payment failed')   // err.stack becomes Vanraso's stackTrace
 ```
 
 Requires `pino-abstract-transport` (`npm i pino pino-abstract-transport`). The transport runs in
 pino's worker thread, so serialization and HTTP shipping stay off your event loop entirely.
 
-Ship to ZipLogger and stdout at once:
+Ship to Vanraso and stdout at once:
 
 ```js
 const logger = pino(pino.transport({
   targets: [
     { target: 'pino-pretty', options: { colorize: true } },
     { target: 'ziplogger/pino', level: 'info',
-      options: { endpoint: 'https://app.ziplogger.ai', apiKey: process.env.ZIPLOGGER_API_KEY } },
+      options: { endpoint: 'https://app.vanraso.com', apiKey: process.env.ZIPLOGGER_API_KEY } },
   ],
 }))
 ```
 
 Everything on the log object except pino's own internals (`level`, `time`, `msg`, `pid`,
-`hostname`, `err`) becomes a ZipLogger field. `err` is unpacked into `stackTrace`,
+`hostname`, `err`) becomes a Vanraso field. `err` is unpacked into `stackTrace`,
 `fields.exceptionType`, and `fields.exceptionMessage`. Values that are not strings, numbers, or
 booleans are JSON-stringified, so nested objects arrive readable rather than as `[object Object]`.
 
@@ -55,7 +55,7 @@ const logger = winston.createLogger({
   transports: [
     new winston.transports.Console(),
     new ZipLoggerTransport({
-      endpoint: 'https://app.ziplogger.ai',
+      endpoint: 'https://app.vanraso.com',
       apiKey: process.env.ZIPLOGGER_API_KEY,
       source: 'orders-api',
       level: 'info',           // standard winston transport option
@@ -82,7 +82,7 @@ const logger = winston.createLogger({
 ```js
 const { ZipLoggerClient } = require('ziplogger')
 
-const zl = new ZipLoggerClient({ endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_...' })
+const zl = new ZipLoggerClient({ endpoint: 'https://app.vanraso.com', apiKey: 'zk_...' })
 zl.log({ severity: 'info', message: 'job finished', fields: { jobId: 42 } })
 zl.log({ severity: 'error', message: 'job failed', error: err })
 await zl.close()   // flush on shutdown
@@ -94,7 +94,7 @@ From ESM or TypeScript:
 import { ZipLoggerClient, type LogEntry } from 'ziplogger'
 
 const zl = new ZipLoggerClient({
-  endpoint: 'https://app.ziplogger.ai',
+  endpoint: 'https://app.vanraso.com',
   apiKey: process.env.ZIPLOGGER_API_KEY!,
 })
 ```
@@ -127,7 +127,7 @@ const fastify = require('fastify')({
   logger: {
     transport: {
       target: 'ziplogger/pino',
-      options: { endpoint: 'https://app.ziplogger.ai', apiKey: process.env.ZIPLOGGER_API_KEY },
+      options: { endpoint: 'https://app.vanraso.com', apiKey: process.env.ZIPLOGGER_API_KEY },
     },
   },
 })
@@ -143,7 +143,7 @@ LoggerModule.forRoot({
   pinoHttp: {
     transport: {
       target: 'ziplogger/pino',
-      options: { endpoint: 'https://app.ziplogger.ai', apiKey: process.env.ZIPLOGGER_API_KEY },
+      options: { endpoint: 'https://app.vanraso.com', apiKey: process.env.ZIPLOGGER_API_KEY },
     },
   },
 })
@@ -203,7 +203,7 @@ the next invocation on the same container would log into a closed client.
 
 ## Severity mapping
 
-| Input | ZipLogger severity |
+| Input | Vanraso severity |
 |---|---|
 | pino `>= 60`, `fatal`, `critical` | `fatal` |
 | pino `>= 50`, `error` | `error` |
@@ -260,12 +260,12 @@ comparable in the UI. See the [configuration reference](configuration.md).
 
 ## Tracing
 
-Use OpenTelemetry auto-instrumentation and point the OTLP exporter at ZipLogger:
+Use OpenTelemetry auto-instrumentation and point the OTLP exporter at Vanraso:
 
 ```bash
 npm install @opentelemetry/sdk-node @opentelemetry/auto-instrumentations-node \
             @opentelemetry/exporter-trace-otlp-proto
-OTEL_EXPORTER_OTLP_ENDPOINT=https://app.ziplogger.ai \
+OTEL_EXPORTER_OTLP_ENDPOINT=https://app.vanraso.com \
 OTEL_EXPORTER_OTLP_HEADERS=X-Api-Key=zk_... \
 OTEL_SERVICE_NAME=orders-api \
   node --require @opentelemetry/auto-instrumentations-node/register app.js

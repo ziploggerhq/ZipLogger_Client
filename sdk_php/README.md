@@ -1,9 +1,11 @@
 # ziplogger (PHP)
 
-PHP SDK for [ZipLogger](https://ziplogger.ai) — a core client, a **Monolog** handler (Laravel,
+PHP SDK for [Vanraso](https://vanraso.com) — a core client, a **Monolog** handler (Laravel,
 Symfony) and a **PSR-3** logger. Batching, retry with backoff (429-aware), drop-on-backpressure,
 automatic enrichment. PHP 8.1+, `ext-curl`, and `psr/log` as the only dependency. Also: **Bot
 Protection** middleware for plain PHP, PSR-15 and Laravel.
+
+> Vanraso was called ZipLogger until December 2026. Package names, class names, settings and your existing code stay the same.
 
 ```bash
 composer require ziplogger/ziplogger
@@ -16,7 +18,7 @@ use Monolog\Logger;
 use ZipLogger\Monolog\ZipLoggerHandler;
 
 $logger = new Logger('app');
-$logger->pushHandler(new ZipLoggerHandler('https://app.ziplogger.ai', 'zk_...', ['source' => 'orders-api']));
+$logger->pushHandler(new ZipLoggerHandler('https://app.vanraso.com', 'zk_...', ['source' => 'orders-api']));
 
 $logger->info('Order created', ['orderId' => 83112, 'customer' => 'acme']);   // context -> fields
 $logger->error('Payment failed', ['exception' => $e]);                        // -> stackTrace
@@ -39,7 +41,7 @@ The channel becomes `fields.category`, `context` and `extra` become searchable f
         'level' => env('LOG_LEVEL', 'info'),
         'handler' => ZipLogger\Monolog\ZipLoggerHandler::class,
         'with' => [
-            'endpoint' => env('ZIPLOGGER_ENDPOINT', 'https://app.ziplogger.ai'),
+            'endpoint' => env('ZIPLOGGER_ENDPOINT', 'https://app.vanraso.com'),
             'apiKey' => env('ZIPLOGGER_API_KEY'),
             'options' => ['source' => env('ZIPLOGGER_SOURCE', 'laravel')],
         ],
@@ -56,7 +58,7 @@ stack trace and no extra code.
 ```php
 use ZipLogger\Client;
 
-$zl = new Client(endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_...', source: 'billing-worker');
+$zl = new Client(endpoint: 'https://app.vanraso.com', apiKey: 'zk_...', source: 'billing-worker');
 
 $zl->info('job finished', ['jobId' => 42]);
 $zl->error('job failed', ['jobId' => 42], $exception);   // Throwable -> stackTrace
@@ -89,7 +91,7 @@ Because a send can happen inside a request, retries are capped tighter than in t
 
 Every entry is enriched with `environment` (`ZIPLOGGER_ENVIRONMENT`, `APP_ENV`), `machineName`,
 `release` (`ZIPLOGGER_RELEASE`) and `commitSha` (`ZIPLOGGER_COMMIT_SHA`, `GIT_COMMIT`,
-`COMMIT_SHA`), the inputs to ZipLogger's git regression detection.
+`COMMIT_SHA`), the inputs to Vanraso's git regression detection.
 
 ## Options
 
@@ -115,7 +117,7 @@ Methods: `log()`, `debug()`, `info()`, `warning()` / `warn()`, `error()`, `fatal
 
 ## Bot Protection middleware
 
-Protects a site with ZipLogger Bot Protection: downloads the protection policy with a secret **`botprotect`**
+Protects a site with Vanraso Bot Protection: downloads the protection policy with a secret **`botprotect`**
 key and decides each request locally (allow, challenge, block). Tokens are verified with `ext-openssl`. Rules
 in Monitor mode never block; they only record what they would have done.
 

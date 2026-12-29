@@ -1,7 +1,7 @@
 {
   "name": "@ziplogger/browser",
   "version": "0.17.0",
-  "description": "ZipLogger browser SDK \u2014 product-analytics events, console errors, unhandled rejections, distributed tracing, session replay and real-user monitoring (Web Vitals, page loads, fetch timings), click heatmaps and human / bot actor detection from web apps, with a React error boundary. Zero dependencies.",
+  "description": "Vanraso browser SDK \u2014 product-analytics events, console errors, unhandled rejections, distributed tracing, session replay and real-user monitoring (Web Vitals, page loads, fetch timings), click heatmaps and human / bot actor detection from web apps, with a React error boundary. Zero dependencies.",
   "license": "MIT",
   "type": "module",
   "main": "index.js",
@@ -54,6 +54,7 @@
     }
   },
   "keywords": [
+    "vanraso",
     "ziplogger",
     "analytics",
     "events",
@@ -79,11 +80,11 @@
     "url": "git+https://github.com/ziploggerhq/ZipLogger_Client.git",
     "directory": "sdk_browser"
   },
-  "homepage": "https://ziplogger.ai",
+  "homepage": "https://vanraso.com",
   "bugs": {
     "url": "https://github.com/ziploggerhq/ZipLogger_Client/issues"
   },
-  "author": "ZipLogger",
+  "author": "Vanraso",
   "files": [
     "README.md",
     "index.d.ts",

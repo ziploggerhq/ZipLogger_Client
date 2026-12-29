@@ -7,7 +7,7 @@ require "time"
 require "uri"
 
 module Ziplogger
-  # Ships log entries to ZipLogger in the background.
+  # Ships log entries to Vanraso in the background.
   #
   # Design goals (mirroring the official .NET client):
   #   * +log+ never blocks and never raises: entries go onto a bounded in-memory queue and a
@@ -18,7 +18,7 @@ module Ziplogger
   #     exponential backoff and jitter; non-transient responses drop the batch immediately.
   class Client
     SEVERITIES = %w[debug info warn error fatal].freeze
-    DEFAULT_ENDPOINT = "https://app.ziplogger.ai"
+    DEFAULT_ENDPOINT = "https://app.vanraso.com"
 
     # Entries lost to backpressure, exhausted retries, non-transient responses, or entries that
     # could not be serialised. Non-zero means real loss: alert on it in long-running services.
@@ -50,8 +50,8 @@ module Ziplogger
     def initialize(endpoint:, api_key:, source: nil, release: nil, commit_sha: nil, environment: nil,
                    tags: nil, queue_size: 10_000, batch_size: 100, flush_interval: 2.0, max_retries: 5,
                    retry_base_delay: 0.5, retry_max_delay: 30.0, timeout: 10.0)
-      raise ArgumentError, "ZipLogger: endpoint is required" if blank?(endpoint)
-      raise ArgumentError, "ZipLogger: api_key is required" if blank?(api_key)
+      raise ArgumentError, "Vanraso: endpoint is required" if blank?(endpoint)
+      raise ArgumentError, "Vanraso: api_key is required" if blank?(api_key)
 
       trimmed = endpoint.to_s.sub(%r{/+\z}, "")
       @url = trimmed.match?(%r{/logs\z}i) ? trimmed : "#{trimmed}/ingest/v1/logs"
@@ -60,7 +60,7 @@ module Ziplogger
       rescue URI::Error
         nil
       end
-      raise ArgumentError, "ZipLogger: endpoint must be an http(s) URL" unless @uri.is_a?(URI::HTTP) && @uri.host
+      raise ArgumentError, "Vanraso: endpoint must be an http(s) URL" unless @uri.is_a?(URI::HTTP) && @uri.host
 
       @api_key = api_key.to_s
       @capacity = [queue_size.to_i, 1].max
@@ -269,7 +269,7 @@ module Ziplogger
     end
 
     # "KeyError: key not found" followed by the backtrace, then the cause chain the way Ruby prints
-    # it, so the trace ZipLogger clusters on is the one a developer would see in a terminal.
+    # it, so the trace Vanraso clusters on is the one a developer would see in a terminal.
     def render_exception(exception)
       lines = []
       current = exception

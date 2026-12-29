@@ -1,6 +1,6 @@
 // What the tests of the iOS SDK talk to, both LiveTests.swift and the sample app's UI tests.
 //   node sdk_ios/e2e/server.mjs
-// 15960: the stand-in for ZipLogger, the same one the Android SDK is tested with.
+// 15960: the stand-in for Vanraso, the same one the Android SDK is tested with.
 // 15961: a server that does not behave: every path answers with one kind of trouble.
 import { execFile } from 'node:child_process'
 import { readFile, rm } from 'node:fs/promises'

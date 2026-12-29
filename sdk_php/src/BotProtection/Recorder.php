@@ -11,7 +11,7 @@ namespace ZipLogger\BotProtection;
  * append-only spool file next to the policy cache: each request appends one short JSON line under an
  * exclusive flock (two workers never lose a count), and whichever request sends the report drains the file
  * and aggregates it with Node's caps (5000 counter keys, 200 samples, 20 errors). When the spool grows past
- * 1 MB (ZipLogger unreachable for a long time) the appender compacts it into one aggregate line, so it
+ * 1 MB (Vanraso unreachable for a long time) the appender compacts it into one aggregate line, so it
  * stays bounded.
  */
 final class Recorder

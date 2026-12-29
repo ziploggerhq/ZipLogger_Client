@@ -73,9 +73,9 @@ export interface ProtectionDecision {
 export interface BotProtectionOptions {
   /** A workspace API key with the `botprotect` scope. Secret: server-side only. */
   apiKey: string
-  /** ZipLogger base URL. Default https://app.ziplogger.ai. */
+  /** Vanraso base URL. Default https://app.vanraso.com. */
   endpoint?: string
-  /** File for the last good policy, so a restart while ZipLogger is unreachable still enforces it. */
+  /** File for the last good policy, so a restart while Vanraso is unreachable still enforces it. */
   policyCachePath?: string
   /** Before any policy was ever loaded: 'open' (default) serves everything, 'closed' answers 503. */
   failModeWithoutPolicy?: 'open' | 'closed'
@@ -102,7 +102,7 @@ export interface BotProtectionMiddleware {
   close(): Promise<void>
 }
 
-/** Express / Connect / plain-http middleware enforcing the site's ZipLogger Bot Protection policy. */
+/** Express / Connect / plain-http middleware enforcing the site's Vanraso Bot Protection policy. */
 export declare function botProtection(options: BotProtectionOptions): BotProtectionMiddleware
 
 export declare function evaluate(policy: ProtectionPolicy, request: {

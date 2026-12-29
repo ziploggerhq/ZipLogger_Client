@@ -1,22 +1,22 @@
 # OpenTelemetry (OTLP)
 
-ZipLogger exposes a native **OTLP/HTTP logs receiver** at `POST /v1/logs` (alias:
+Vanraso exposes a native **OTLP/HTTP logs receiver** at `POST /v1/logs` (alias:
 `POST /ingest/v1/otlp/logs`) accepting standard `ExportLogsServiceRequest` payloads as
 `application/x-protobuf` or `application/json`, optionally gzip-encoded. Any OTel SDK or Collector
-can export to it, with no ZipLogger code in your services.
+can export to it, with no Vanraso code in your services.
 
 This is the right path when you are already standardized on OpenTelemetry, when you want one
-telemetry pipeline for several backends, or when your language has no ZipLogger SDK. If you just
+telemetry pipeline for several backends, or when your language has no Vanraso SDK. If you just
 want logs from a .NET, Python, Node, Go, or Java service, the native SDK is less work and enriches
 `release` and `commitSha` for you.
 
 For traces, see [distributed tracing](tracing.md). The same key and the same origin serve both.
 
-## Point an OTel SDK exporter at ZipLogger
+## Point an OTel SDK exporter at Vanraso
 
 ```bash
 OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-OTEL_EXPORTER_OTLP_ENDPOINT=https://app.ziplogger.ai   # exporter appends /v1/logs
+OTEL_EXPORTER_OTLP_ENDPOINT=https://app.vanraso.com   # exporter appends /v1/logs
 OTEL_EXPORTER_OTLP_HEADERS=X-Api-Key=zk_...
 OTEL_SERVICE_NAME=orders-api
 OTEL_RESOURCE_ATTRIBUTES=service.version=2026.8.1,deployment.environment=production
@@ -28,8 +28,8 @@ here produces `/v1/logs/v1/logs` and nothing arrives.
 To send logs but not traces (or the reverse), use the signal-specific variables:
 
 ```bash
-OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=https://app.ziplogger.ai/v1/logs
-OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https://app.ziplogger.ai/v1/traces
+OTEL_EXPORTER_OTLP_LOGS_ENDPOINT=https://app.vanraso.com/v1/logs
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https://app.vanraso.com/v1/traces
 ```
 
 Signal-specific endpoints take the **full path**, unlike the shared one. This trips up most first
@@ -71,7 +71,7 @@ provider.addLogRecordProcessor(new BatchLogRecordProcessor(new OTLPLogExporter()
 ```
 
 Log signal support varies by language and is less mature than tracing. Where it lags, use the
-native ZipLogger SDK for logs and OTLP for traces. Mixing them is fine and common: the trace id
+native Vanraso SDK for logs and OTLP for traces. Mixing them is fine and common: the trace id
 correlates the two.
 
 ## Or via the OTel Collector
@@ -92,8 +92,8 @@ processors:
 
 exporters:
   otlphttp/ziplogger:
-    logs_endpoint: https://app.ziplogger.ai/v1/logs
-    traces_endpoint: https://app.ziplogger.ai/v1/traces
+    logs_endpoint: https://app.vanraso.com/v1/logs
+    traces_endpoint: https://app.vanraso.com/v1/traces
     headers: { X-Api-Key: "zk_..." }
     compression: gzip
     retry_on_failure:
@@ -136,7 +136,7 @@ processors:
 
 ## How OTLP log records map
 
-| OTLP | ZipLogger |
+| OTLP | Vanraso |
 |---|---|
 | `body` | `message` (structured bodies serialized to JSON) |
 | `severityNumber` / `severityText` | `severity` (trace and debug become `debug`, then info, warn, error, fatal) |

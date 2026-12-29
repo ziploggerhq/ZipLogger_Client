@@ -1,6 +1,6 @@
 // GENERATED from ziplogger web_ziplogger/src/lib/behaviorLab/report.js by tools/agent-detection/sync-browser-sdk.mjs.
 // Do not edit here: change the lab, run the script, and the server rules (export-detection-rules.mjs) with it.
-// The actor report: what a page sends to ZipLogger (POST /ingest/v1/actor from the browser SDK,
+// The actor report: what a page sends to Vanraso (POST /ingest/v1/actor from the browser SDK,
 // POST /bot/v1/verify from the hosted verification page) for the server to score.
 //
 // Only aggregates leave the page: feature values, counters and a few coarse browser facts. No
@@ -76,7 +76,7 @@ export function buildReport(snap, ctx) {
     })),
     environment: ctx.env === undefined ? environment() : ctx.env,
     sdk: ctx.sdk ?? REPORT_SDK,
-    // Where the detector runs: web (any site), wordpress (the ZipLogger plugin) or verify (the hosted page).
+    // Where the detector runs: web (any site), wordpress (the Vanraso plugin) or verify (the hosted page).
     platform: ctx.platform ?? 'web',
     return: ctx.returnUrl ?? null,
   }

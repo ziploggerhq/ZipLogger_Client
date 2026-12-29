@@ -1,9 +1,9 @@
-"""ZipLogger Bot Protection for Python web servers (WSGI: Flask, Django; ASGI: FastAPI, Starlette, Django ASGI).
+"""Vanraso Bot Protection for Python web servers (WSGI: Flask, Django; ASGI: FastAPI, Starlette, Django ASGI).
 
-The decision is local: a short-lived verification token (ES256 JWS) issued by ZipLogger is checked
+The decision is local: a short-lived verification token (ES256 JWS) issued by Vanraso is checked
 against the public keys in the site's protection policy, which this module downloads with a secret
 ``botprotect`` API key and keeps current from a daemon thread. Nothing on the request path waits on
-ZipLogger.
+Vanraso.
 
 The rules (path normalisation, pattern matching, rule priority, token validation, the decision) are
 the same as the Node.js, ASP.NET Core and WordPress implementations; tests/bot-protection-conformance.json
@@ -78,14 +78,14 @@ SKEW_SECONDS = 60
 MAX_TOKEN_LENGTH = 2048
 SESSION_HEADER = "x-ziplogger-session"
 AUTOMATION_HEADER = "x-ziplogger-automation"
-DEFAULT_ENDPOINT = "https://app.ziplogger.ai"
+DEFAULT_ENDPOINT = "https://app.vanraso.com"
 DEFAULT_ALWAYS_ALLOW_PATHS = ("/health", "/healthz", "/favicon.ico", "/robots.txt")
 BLOCK_PAGE_CSP = (
     "default-src 'none'; style-src 'unsafe-inline'; img-src https: data:; form-action 'none'; "
     "frame-ancestors 'none'; base-uri 'none'"
 )
 _INSTALL_HINT = (
-    'ZipLogger Bot Protection verifies ES256 tokens with the "cryptography" package, which is not installed. '
+    'Vanraso Bot Protection verifies ES256 tokens with the "cryptography" package, which is not installed. '
     'Install the extra: pip install "ziplogger[bot-protection]"'
 )
 
@@ -1308,7 +1308,7 @@ class PolicyClient:
 
     def refresh(self) -> None:
         # Freshness counts from when the policy was asked for, not from when the answer arrived: a fetch that started
-        # before an outage and completes during it must not make the policy look newer than what ZipLogger last said.
+        # before an outage and completes during it must not make the policy look newer than what Vanraso last said.
         asked_at = self.now()
         headers = self._headers()
         headers.update({"X-ZipLogger-Instance": self.instance_id, "Accept": "application/json"})
@@ -1385,7 +1385,7 @@ class PolicyClient:
                 if self.now() - self.last_report >= max(15, seconds if _is_num(seconds) else 60) * 1000:
                     self.report()
             except Exception:  # pragma: no cover - refresh and report do not raise
-                self.logger.exception("ZipLogger Bot Protection: the policy thread failed; it keeps running.")
+                self.logger.exception("Vanraso Bot Protection: the policy thread failed; it keeps running.")
 
     def start(self, refresh_first: bool = True) -> None:
         """Starts the daemon thread: first refresh at once (``ready`` is set after it), then poll."""
@@ -1425,7 +1425,7 @@ class PolicyClient:
     def _fail(self, message: str) -> None:
         self.last_error = message
         self.recorder.error(message, self.now())
-        self.logger.warning("ZipLogger Bot Protection: %s. The last known policy stays in force.", message)
+        self.logger.warning("Vanraso Bot Protection: %s. The last known policy stays in force.", message)
 
     def _load_cache(self) -> None:
         p = self.policy_cache_path
@@ -1434,11 +1434,11 @@ class PolicyClient:
         try:
             with open(p, "rb") as f:
                 policy = _json_loads(f.read().decode("utf-8"))
-            # Enforced, but not proof that ZipLogger is reachable: last_success stays unset.
+            # Enforced, but not proof that Vanraso is reachable: last_success stays unset.
             if _is_policy(policy):
                 self.policy = policy
         except Exception as e:
-            self.logger.warning("ZipLogger Bot Protection: the policy cache %s could not be read: %s", p, e)
+            self.logger.warning("Vanraso Bot Protection: the policy cache %s could not be read: %s", p, e)
 
     def _save_cache(self, body: bytes) -> None:
         p = self.policy_cache_path
@@ -1449,7 +1449,7 @@ class PolicyClient:
                 f.write(body)
             os.replace(p + ".tmp", p)
         except Exception as e:
-            self.logger.warning("ZipLogger Bot Protection: the policy cache %s could not be written: %s", p, e)
+            self.logger.warning("Vanraso Bot Protection: the policy cache %s could not be written: %s", p, e)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1627,8 +1627,8 @@ class BotProtection:
     Options (keyword arguments):
 
     - ``api_key`` (required): a workspace key with the ``botprotect`` scope. Secret; server-side only.
-    - ``endpoint``: ZipLogger base URL (default https://app.ziplogger.ai).
-    - ``policy_cache_path``: file for the last good policy, so a restart while ZipLogger is unreachable still enforces it.
+    - ``endpoint``: Vanraso base URL (default https://app.vanraso.com).
+    - ``policy_cache_path``: file for the last good policy, so a restart while Vanraso is unreachable still enforces it.
     - ``fail_mode_without_policy``: ``"open"`` (default) or ``"closed"`` before any policy was ever loaded.
     - ``always_allow_paths``: never evaluated (default /health, /healthz, /favicon.ico, /robots.txt).
     - ``verify_crawlers`` (default True), ``diagnostic_headers`` (default False).
@@ -1662,7 +1662,7 @@ class BotProtection:
                 self.client.start()
             else:
                 self.client.ready.set()
-                self.logger.warning("ZipLogger Bot Protection is not configured (api_key); no rule is enforced.")
+                self.logger.warning("Vanraso Bot Protection is not configured (api_key); no rule is enforced.")
         else:
             self.client.ready.set()
 
@@ -1735,7 +1735,7 @@ class BotProtection:
             self.recorder.record(decision, method, self.now())
         except Exception as e:
             # A bug here must not take the site down: let the request through and make the error visible.
-            self.logger.error("ZipLogger Bot Protection could not evaluate %s; the request was allowed.", raw_path,
+            self.logger.error("Vanraso Bot Protection could not evaluate %s; the request was allowed.", raw_path,
                               exc_info=True)
             self.recorder.error("evaluation failed: " + type(e).__name__, self.now())
             return None, [], None
@@ -1784,7 +1784,7 @@ class BotProtection:
             except StopIteration as stop:
                 return stop.value
         except Exception:
-            self.logger.error("ZipLogger Bot Protection failed; the request was allowed.", exc_info=True)
+            self.logger.error("Vanraso Bot Protection failed; the request was allowed.", exc_info=True)
             return None, [], None
 
     async def handle_async(self, req: _Request):
@@ -1804,7 +1804,7 @@ class BotProtection:
             except StopIteration as stop:
                 return stop.value
         except Exception:
-            self.logger.error("ZipLogger Bot Protection failed; the request was allowed.", exc_info=True)
+            self.logger.error("Vanraso Bot Protection failed; the request was allowed.", exc_info=True)
             return None, [], None
 
 
@@ -1858,7 +1858,7 @@ class BotProtectionMiddleware:
             )
             response, extra, decision = self.protection.handle(req)
         except Exception:
-            self.protection.logger.error("ZipLogger Bot Protection failed; the request was allowed.", exc_info=True)
+            self.protection.logger.error("Vanraso Bot Protection failed; the request was allowed.", exc_info=True)
             response, extra, decision = None, [], None
 
         if response is not None:
@@ -1938,7 +1938,7 @@ class BotProtectionASGIMiddleware:
             )
             response, extra, decision = await self.protection.handle_async(req)
         except Exception:
-            self.protection.logger.error("ZipLogger Bot Protection failed; the request was allowed.", exc_info=True)
+            self.protection.logger.error("Vanraso Bot Protection failed; the request was allowed.", exc_info=True)
             response, extra, decision = None, [], None
 
         if response is not None:

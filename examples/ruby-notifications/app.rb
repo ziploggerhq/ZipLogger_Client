@@ -3,21 +3,21 @@
 # Northwind Coffee — notifications service (Ruby).
 #
 # Renders order notifications (shipping confirmations, low-stock alerts, roast-day reminders)
-# in the customer's language and ships every log line to ZipLogger through
+# in the customer's language and ships every log line to Vanraso through
 # Ziplogger::Logger, which is how most Ruby services adopt it: a ::Logger that happens to
 # ship, handed to code that already knows how to log.
 #
 # The interesting part for a demo is what the logs look like when something goes wrong: the
 # storefront added Brazilian Portuguese to its locale picker, nobody added a template for it,
 # and the KeyError raised in Templates.for below is a real exception from a real line, so the
-# stack trace ZipLogger receives resolves to an actual commit in this repository.
+# stack trace Vanraso receives resolves to an actual commit in this repository.
 
 require "logger"
 require "ziplogger"
 
 $stdout.sync = true # unbuffered so container logs appear immediately in `docker logs`
 
-ENDPOINT = ENV.fetch("ZIPLOGGER_ENDPOINT", "https://app.ziplogger.ai")
+ENDPOINT = ENV.fetch("ZIPLOGGER_ENDPOINT", "https://app.vanraso.com")
 API_KEY = ENV.fetch("ZIPLOGGER_API_KEY", "")
 INTERVAL = Float(ENV.fetch("DEMO_INTERVAL_SECONDS", "8"))
 
@@ -31,7 +31,7 @@ client = Ziplogger::Client.new(
   tags: %w[demo ruby]
 )
 
-# Ships to ZipLogger and writes to stdout so `docker logs` shows the same lines.
+# Ships to Vanraso and writes to stdout so `docker logs` shows the same lines.
 LOG = Ziplogger::Logger.new(client, $stdout, level: Logger::INFO, progname: "notifications")
 
 CHANNELS = %w[email sms push].freeze
@@ -94,7 +94,7 @@ def send_one_notification
   LOG.info(message: "Notification sent", customerId: customer_id, locale: locale, kind: kind,
            channel: channel, orderId: context[:orderId], latencyMs: latency_ms)
 rescue KeyError => e
-  # Logging the exception object gives ZipLogger the stack trace, which is what drives
+  # Logging the exception object gives Vanraso the stack trace, which is what drives
   # "which commit broke this?" analysis. The Hash form keeps the context searchable.
   LOG.error(message: "Notification rendering failed", exception: e, customerId: customer_id,
             locale: locale, kind: kind, channel: channel)

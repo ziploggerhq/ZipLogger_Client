@@ -1,7 +1,7 @@
 'use strict'
 
 /**
- * The `ziplogger` command line (docs: https://ziplogger.ai/docs.html#releases): releases, deploys, source maps and
+ * The `ziplogger` command line (docs: https://vanraso.com/docs.html#releases): releases, deploys, source maps and
  * symbol files from CI. Everything that touches the outside world (fetch, git, the file system, output) is passed in, so the tests drive
  * it without a network or a repository.
  */
@@ -12,8 +12,8 @@ const { execFileSync } = require('node:child_process')
 const { symbolsUpload } = require('./cli-symbols.js')
 
 const VERSION = require('./package.json').version
-const DEFAULT_URL = 'https://app.ziplogger.ai'
-/** Under the 20 MB request limit in front of app.ziplogger.ai, with room for the multipart framing. */
+const DEFAULT_URL = 'https://app.vanraso.com'
+/** Under the 20 MB request limit in front of app.vanraso.com, with room for the multipart framing. */
 const MAX_BATCH_BYTES = 18 * 1024 * 1024
 const MAX_BATCH_FILES = 200
 const MAX_COMMITS = 1000
@@ -38,7 +38,7 @@ Options:
 
 "releases new" reads the commit from the checkout (git rev-parse HEAD) and the commits since the previous
 release (git log), so the release page lists them. In a shallow clone (actions/checkout fetches one commit
-by default) it sends only the commit, and ZipLogger reads the range from the repository connected under
+by default) it sends only the commit, and Vanraso reads the range from the repository connected under
 Settings → Repositories; use fetch-depth: 0 to send them from CI instead.
 
 "symbols upload" takes R8/ProGuard mapping.txt files, ELF libraries (.so with symbols) and dSYMs, and waits until
@@ -166,7 +166,7 @@ async function releasesNew(ctx, version, flags) {
       if (commits) { body.commits = commits; body.previousCommit = base }
     } else {
       body.previousCommit = base
-      out(`The previous release's commit ${base.slice(0, 8)} is not in this checkout (shallow clone?); ZipLogger will read the range from the connected repository.`)
+      out(`The previous release's commit ${base.slice(0, 8)} is not in this checkout (shallow clone?); Vanraso will read the range from the connected repository.`)
     }
   }
 

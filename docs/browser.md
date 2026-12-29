@@ -15,7 +15,7 @@ npm install @ziplogger/browser
 import { ZipLoggerBrowser } from '@ziplogger/browser'
 
 export const ziplogger = new ZipLoggerBrowser({
-  endpoint: 'https://app.ziplogger.ai',
+  endpoint: 'https://app.vanraso.com',
   apiKey: 'zk_...',            // use a key dedicated to browser traffic
   source: 'storefront',
   release: import.meta.env.VITE_APP_VERSION,
@@ -31,7 +31,7 @@ Create the client once in a module and import it everywhere, rather than constru
 component. Each instance owns its own queue and flush timer.
 
 Every event carries `url`, `userAgent`, and `environment` fields automatically; `Error` objects map
-to ZipLogger's `stackTrace`, `fields.exceptionType`, and `fields.exceptionMessage`. A final
+to Vanraso's `stackTrace`, `fields.exceptionType`, and `fields.exceptionMessage`. A final
 `fetch(…, { keepalive: true })` flush fires on `pagehide`, so events survive navigation and tab
 closes.
 
@@ -48,7 +48,7 @@ Call it once, as early as possible, so errors during startup are not missed.
 
 ## Events
 
-Logs are what you read when something breaks. Events are what people did. ZipLogger answers
+Logs are what you read when something breaks. Events are what people did. Vanraso answers
 different questions with each, so they are separate calls.
 
 ```js
@@ -106,7 +106,7 @@ npm install @rrweb/record        # optional peer dependency; only for replay
 import { attachSessionReplay } from '@ziplogger/browser/replay'
 
 const ziplogger = new ZipLoggerBrowser({
-  endpoint: 'https://app.ziplogger.ai',
+  endpoint: 'https://app.vanraso.com',
   apiKey: 'zk_...',
   sessionReplay: { enabled: true, sampleRate: 0.1 },
 })
@@ -177,7 +177,7 @@ Returns a function that removes the instrumentation.
   must allow **both** `traceparent` and `baggage` in `Access-Control-Allow-Headers` (and answer
   the preflight). Without that, requests to `propagateTo` origins will fail, so add the origin
   only once the server allows both headers.
-- **Telemetry shipping is never traced.** Requests to the ZipLogger origin itself are skipped, so
+- **Telemetry shipping is never traced.** Requests to the Vanraso origin itself are skipped, so
   you do not get spans about sending spans.
 - Browser spans are shipped as OTLP/JSON to `/v1/traces` with the same API key, batched on the same
   linger as logs, with `keepalive` so they survive navigation.
@@ -254,7 +254,7 @@ export class ZipLoggerErrorHandler implements ErrorHandler {
 
 ## Engage: messages, tours, checklists, surveys and more
 
-ZipLogger Engage shows content your team makes in the dashboard inside your product: messages, product tours, onboarding
+Vanraso Engage shows content your team makes in the dashboard inside your product: messages, product tours, onboarding
 checklists, surveys, NPS, announcements, a changelog, a feedback form and browser push notifications. It needs
 `@ziplogger/browser` 0.14.0 or later, and Engage switched on for your workspace. A site that does not import it does not load it. Messages in the chat format need 0.15.0; an older version shows them as a plain card without the sender. The two-way chat needs 0.16.0. Images that are links, placements that show one thing at a time, and the arrows, highlights, gradients, fonts and movement of a look need 0.17.0; an older version shows a look's colours, corners and width.
 
@@ -332,23 +332,23 @@ across both:
 
 ```js
 new ZipLoggerBrowser({
-  endpoint: 'https://app.ziplogger.ai',
+  endpoint: 'https://app.vanraso.com',
   apiKey: import.meta.env.VITE_ZIPLOGGER_KEY,
   release: import.meta.env.VITE_APP_VERSION,     // e.g. from package.json or the git tag
   commitSha: import.meta.env.VITE_COMMIT_SHA,    // enables regression attribution
 })
 ```
 
-Bundled stack traces point at minified files. ZipLogger stores the trace as sent, so keep your
+Bundled stack traces point at minified files. Vanraso stores the trace as sent, so keep your
 source maps where your team can use them, and rely on `commitSha` to line the error up with the
 code that produced it.
 
 ## Content Security Policy
 
-If you serve a CSP, the browser must be allowed to reach ZipLogger:
+If you serve a CSP, the browser must be allowed to reach Vanraso:
 
 ```
-Content-Security-Policy: connect-src 'self' https://app.ziplogger.ai;
+Content-Security-Policy: connect-src 'self' https://app.vanraso.com;
 ```
 
 Without it, the browser blocks every flush and the console fills with CSP violations rather than
@@ -398,7 +398,7 @@ ziplogger.captureError(err)
 
 | Symptom | Check |
 |---|---|
-| Nothing arrives, CSP errors in console | Add `connect-src https://app.ziplogger.ai`. |
+| Nothing arrives, CSP errors in console | Add `connect-src https://app.vanraso.com`. |
 | Nothing arrives on tab close | `flush()` runs on `pagehide`. Some mobile browsers kill tabs without firing it, so a short `flushIntervalMs` loses less. |
 | Cross-origin fetches break after `instrumentFetch` | The target server must allow the `traceparent` header in CORS. Remove the origin from `propagateTo` until it does. |
 | Traces show only backend spans | `sendSpans` is false, or the browser span was rejected. Check the network tab for the `/v1/traces` call. |

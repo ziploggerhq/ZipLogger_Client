@@ -44,7 +44,7 @@ function fire(map, type, event) {
   for (const fn of map.get(type) ?? []) fn({ type, isTrusted: true, timeStamp: performance.now(), target: null, ...event })
 }
 
-/** A fake ZipLogger: answers like /ingest/v1/actor and records what it was sent. */
+/** A fake Vanraso: answers like /ingest/v1/actor and records what it was sent. */
 function server(answers) {
   const calls = []
   let i = 0
@@ -57,7 +57,7 @@ function server(answers) {
 }
 
 function client() {
-  return new ZipLoggerBrowser({ endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_public', flushIntervalMs: 60_000 })
+  return new ZipLoggerBrowser({ endpoint: 'https://app.vanraso.com', apiKey: 'zk_public', flushIntervalMs: 60_000 })
 }
 
 const verdict = (over = {}) => ({ classification: 'unknown', confidence: 0.5, humanScore: 0.5, dataQuality: 20, status: 'observing',
@@ -82,7 +82,7 @@ test('reports aggregates only: no keys, text, input values, coordinates or query
   d.stop()
   assert.ok(zl.calls.length >= 1)
   const call = zl.calls[0]
-  assert.equal(call.url, 'https://app.ziplogger.ai/ingest/v1/actor')
+  assert.equal(call.url, 'https://app.vanraso.com/ingest/v1/actor')
   assert.equal(call.init.headers['X-Api-Key'], 'zk_public')
   assert.equal(call.init.credentials, 'omit')
   const raw = call.init.body
@@ -128,7 +128,7 @@ test('a verified person with a token gets a cookie and request headers; verdict 
 })
 
 // The cookie belongs to the browser, a session to one tab. On ziplogger.dev (2026-12-15) an open tab that was still
-// unknown replaced the token of a tab ZipLogger had just decided was a bot, and the bot was let in again.
+// unknown replaced the token of a tab Vanraso had just decided was a bot, and the bot was let in again.
 const signed = (cls, sid, expiresIn = 600) =>
   'h.' + Buffer.from(JSON.stringify({ cls, sid, exp: Math.floor(Date.now() / 1000) + expiresIn })).toString('base64url') + '.s'
 

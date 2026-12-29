@@ -14,8 +14,8 @@ module Ziplogger
     #
     # Options:
     # - +api_key+ (required): a workspace key with the +botprotect+ scope. Secret; server-side only.
-    # - +endpoint+: ZipLogger base URL (default https://app.ziplogger.ai).
-    # - +policy_cache_path+: file for the last good policy, so a restart while ZipLogger is unreachable still
+    # - +endpoint+: Vanraso base URL (default https://app.vanraso.com).
+    # - +policy_cache_path+: file for the last good policy, so a restart while Vanraso is unreachable still
     #   enforces it.
     # - +fail_mode_without_policy+: +:open+ (default) or +:closed+ before any policy was ever loaded.
     # - +always_allow_paths+: never evaluated (default /health, /healthz, /favicon.ico, /robots.txt).
@@ -26,7 +26,7 @@ module Ziplogger
     #
     # The decision for a request is in <tt>env["ziplogger.bot_protection"]</tt> (a Decision) when it was evaluated.
     class Middleware
-      DEFAULT_ENDPOINT = "https://app.ziplogger.ai"
+      DEFAULT_ENDPOINT = "https://app.vanraso.com"
       DEFAULT_ALWAYS_ALLOW_PATHS = ["/health", "/healthz", "/favicon.ico", "/robots.txt"].freeze
       ENV_KEY = "ziplogger.bot_protection"
       # The block page carries no script; this makes sure nothing injected into it could run.
@@ -63,7 +63,7 @@ module Ziplogger
         if @client.configured?
           @client.start(0)
         else
-          log(:warn, "ZipLogger Bot Protection is not configured (api_key); no rule is enforced.")
+          log(:warn, "Vanraso Bot Protection is not configured (api_key); no rule is enforced.")
         end
       end
 
@@ -72,7 +72,7 @@ module Ziplogger
           @client.ensure_running
           handle(env)
         rescue StandardError => e
-          log(:error, "ZipLogger Bot Protection failed; the request was allowed. #{e.class}: #{e.message}")
+          log(:error, "Vanraso Bot Protection failed; the request was allowed. #{e.class}: #{e.message}")
           nil
         end
         return result if result.is_a?(Array)
@@ -123,7 +123,7 @@ module Ziplogger
           decide(env, policy, method, raw_path, views)
         rescue StandardError => e
           # A bug here must not take the site down: let the request through and make the error visible.
-          log(:error, "ZipLogger Bot Protection could not evaluate #{raw_path}; the request was allowed. " \
+          log(:error, "Vanraso Bot Protection could not evaluate #{raw_path}; the request was allowed. " \
                       "#{e.class}: #{e.message}")
           @recorder.error("evaluation failed: #{e.class.name}", @now.call)
           return nil

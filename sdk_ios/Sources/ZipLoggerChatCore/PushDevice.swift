@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tells ZipLogger which device token belongs to whoever is there. What ties it to conversations is the chat's secret (`chatToken`):
+/// Tells Vanraso which device token belongs to whoever is there. What ties it to conversations is the chat's secret (`chatToken`):
 /// a user id alone never makes a device get anybody's answers.
 @MainActor final class PushDevice {
     private let memory: Memory, clock: Clock, post: Conversations.Post
@@ -77,7 +77,7 @@ import Foundation
             if r.ok || r.refused {
                 self.failures = 0
                 if registering, r.status == 403 { self.refused = true }
-                else if r.refused { self.warn("ZipLogger refused \(path) (\(r.status)).") }
+                else if r.refused { self.warn("Vanraso refused \(path) (\(r.status)).") }
                 settled()
                 self.run()
                 return

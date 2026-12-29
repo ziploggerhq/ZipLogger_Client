@@ -12,7 +12,7 @@ use ZipLogger\BotProtection\ProtectedRequest;
 use ZipLogger\BotProtection\Protection;
 use ZipLogger\BotProtection\Recorder;
 
-/** Guard (plain PHP) against a fake ZipLogger; every request is a new Guard, as under PHP-FPM. */
+/** Guard (plain PHP) against a fake Vanraso; every request is a new Guard, as under PHP-FPM. */
 final class GuardTest extends BotProtectionTestCase
 {
     public function testFetchesThePolicyWithTheKeyAndRevalidatesWithTheEtag(): void
@@ -304,7 +304,7 @@ final class GuardTest extends BotProtectionTestCase
         self::assertFileExists($this->cachePath());
         $dead = ['endpoint' => 'http://127.0.0.1:9'];
 
-        // A new request, ZipLogger unreachable, 100 s after the last success: still enforced and still available.
+        // A new request, Vanraso unreachable, 100 s after the last success: still enforced and still available.
         $this->now += 100_000;
         $within = $this->request('/checkout/pay', ['options' => $dead]);
         self::assertSame(302, $within->status);

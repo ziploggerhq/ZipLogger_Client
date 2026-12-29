@@ -93,7 +93,7 @@ func (c *PolicyClient) Policy() *Policy {
 	return c.policy
 }
 
-// SetPolicy replaces the policy in force. fresh marks ZipLogger as reachable now.
+// SetPolicy replaces the policy in force. fresh marks Vanraso as reachable now.
 func (c *PolicyClient) SetPolicy(p *Policy, fresh bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -137,7 +137,7 @@ func (c *PolicyClient) url(path string) string { return strings.TrimRight(c.endp
 // logged and recorded.
 func (c *PolicyClient) Refresh(ctx context.Context) error {
 	// Freshness counts from when the policy was asked for, not from when the answer arrived: a fetch that started
-	// before an outage and completes during it must not make the policy look newer than what ZipLogger last said.
+	// before an outage and completes during it must not make the policy look newer than what Vanraso last said.
 	askedAt := c.now()
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
@@ -333,7 +333,7 @@ func (c *PolicyClient) fail(message string) error {
 	c.lastError = message
 	c.mu.Unlock()
 	c.recorder.Error(message, c.now())
-	c.logger.Warn("ZipLogger Bot Protection: " + message + ". The last known policy stays in force.")
+	c.logger.Warn("Vanraso Bot Protection: " + message + ". The last known policy stays in force.")
 	return errors.New(message)
 }
 
@@ -344,16 +344,16 @@ func (c *PolicyClient) loadCache() {
 	data, err := os.ReadFile(c.cachePath)
 	if err != nil {
 		if !errors.Is(err, os.ErrNotExist) {
-			c.logger.Warn(fmt.Sprintf("ZipLogger Bot Protection: the policy cache %s could not be read: %v", c.cachePath, err))
+			c.logger.Warn(fmt.Sprintf("Vanraso Bot Protection: the policy cache %s could not be read: %v", c.cachePath, err))
 		}
 		return
 	}
 	var p Policy
 	if err := json.Unmarshal(data, &p); err != nil {
-		c.logger.Warn(fmt.Sprintf("ZipLogger Bot Protection: the policy cache %s could not be read: %v", c.cachePath, err))
+		c.logger.Warn(fmt.Sprintf("Vanraso Bot Protection: the policy cache %s could not be read: %v", c.cachePath, err))
 		return
 	}
-	// Enforced, but not proof that ZipLogger is reachable: lastSuccess stays unset.
+	// Enforced, but not proof that Vanraso is reachable: lastSuccess stays unset.
 	if p.Format == policyFormat {
 		c.policy = &p
 	}
@@ -369,6 +369,6 @@ func (c *PolicyClient) saveCache(body []byte) {
 		err = os.Rename(tmp, c.cachePath)
 	}
 	if err != nil {
-		c.logger.Warn(fmt.Sprintf("ZipLogger Bot Protection: the policy cache %s could not be written: %v", c.cachePath, err))
+		c.logger.Warn(fmt.Sprintf("Vanraso Bot Protection: the policy cache %s could not be written: %v", c.cachePath, err))
 	}
 }

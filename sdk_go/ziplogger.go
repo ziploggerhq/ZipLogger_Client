@@ -1,6 +1,6 @@
-// Package ziplogger is the official Go SDK for ZipLogger.
+// Package ziplogger is the official Go SDK for Vanraso.
 //
-// It mirrors the delivery semantics of the other ZipLogger SDKs:
+// It mirrors the delivery semantics of the other Vanraso SDKs:
 //   - Log never blocks and never panics — delivery is fully asynchronous;
 //   - a bounded channel with drop-on-backpressure (counted, never unbounded memory);
 //   - NDJSON batches over HTTP with retry + exponential backoff, honoring 429 Retry-After;
@@ -26,7 +26,7 @@ import (
 
 // Options configures a Client. Endpoint and APIKey are required.
 type Options struct {
-	// Endpoint is the ZipLogger base URL, e.g. "https://app.ziplogger.ai".
+	// Endpoint is the Vanraso base URL, e.g. "https://app.vanraso.com".
 	Endpoint string
 	// APIKey is the tenant ingestion key (zk_...).
 	APIKey string
@@ -65,7 +65,7 @@ type Entry struct {
 	Tags       []string
 }
 
-// Client ships log entries to a ZipLogger server in the background.
+// Client ships log entries to a Vanraso server in the background.
 type Client struct {
 	opts     Options
 	url      string

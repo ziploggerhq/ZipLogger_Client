@@ -1,12 +1,12 @@
 // Northwind Coffee — inventory sync (Go).
 //
 // A background job that reconciles warehouse stock against the roastery feed and
-// logs through log/slog. The slog handler ships every record to ZipLogger, so the
+// logs through log/slog. The slog handler ships every record to Vanraso, so the
 // standard library stays the logging interface and nothing in the job's code has
 // to know where logs go.
 //
 // The feed occasionally returns a malformed row. Parsing it produces a real
-// error, which is logged with the stack context ZipLogger uses to attribute the
+// error, which is logged with the stack context Vanraso uses to attribute the
 // failure to a commit.
 package main
 
@@ -77,7 +77,7 @@ func syncOnce(log *slog.Logger) {
 			"warehouse", site.Code,
 			"city", site.City,
 			"row", row,
-			// Passing the error value (not err.Error()) is what fills ZipLogger's
+			// Passing the error value (not err.Error()) is what fills Vanraso's
 			// stackTrace and exception fields.
 			"error", err,
 		)
@@ -99,7 +99,7 @@ func syncOnce(log *slog.Logger) {
 }
 
 func main() {
-	endpoint := envOr("ZIPLOGGER_ENDPOINT", "https://app.ziplogger.ai")
+	endpoint := envOr("ZIPLOGGER_ENDPOINT", "https://app.vanraso.com")
 	apiKey := os.Getenv("ZIPLOGGER_API_KEY")
 	if apiKey == "" {
 		fmt.Fprintln(os.Stderr, "ZIPLOGGER_API_KEY is required")

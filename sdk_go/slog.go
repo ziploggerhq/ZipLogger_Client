@@ -11,7 +11,7 @@ import (
 //	logger := slog.New(ziplogger.NewSlogHandler(client, slog.LevelInfo))
 //	logger.Info("order created", "orderId", 83112)
 //
-// Attributes become searchable ZipLogger fields; an attr named "err"/"error" of type
+// Attributes become searchable Vanraso fields; an attr named "err"/"error" of type
 // error maps to the stack-trace/exception fields.
 func NewSlogHandler(client *Client, level slog.Leveler) slog.Handler {
 	return &slogHandler{client: client, level: level}

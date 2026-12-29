@@ -9,7 +9,7 @@
  *                          browser and the server log it caused share one trace id
  *   log()                  ordinary log lines, with whatever fields you want
  *   track() / identify()   product analytics: what people did, and who they are, which
- *                          ZipLogger answers different questions with than it does logs
+ *                          Vanraso answers different questions with than it does logs
  *
  * The API key here is visible to anyone who opens devtools. That is inherent to
  * browser telemetry, which is why this demo uses a key scoped to browser traffic
@@ -22,7 +22,7 @@ const config = window.NORTHWIND_CONFIG || {}
 const API = (config.apiBase || 'http://localhost:5299').replace(/\/+$/, '')
 
 const zl = new ZipLoggerBrowser({
-  endpoint: config.endpoint || 'https://app.ziplogger.ai',
+  endpoint: config.endpoint || 'https://app.vanraso.com',
   apiKey: config.apiKey || '',
   source: 'storefront',
   environment: config.environment || 'production',

@@ -37,7 +37,7 @@ package enum Loaded { case data(Data), nothing, locked }
     }
     package struct Push: Codable {
         var token: String?
-        /// Tokens ZipLogger was not told yet to forget.
+        /// Tokens Vanraso was not told yet to forget.
         var leaving: [String]
     }
     /// What opens conversations. In the Keychain, and nowhere else.
@@ -127,7 +127,7 @@ package enum Loaded { case data(Data), nothing, locked }
     package func erase() { try? FileManager.default.removeItem(at: url) }
 }
 
-/// Written by the user and not at ZipLogger yet. It has its id from the start, so sending it again is not a second message.
+/// Written by the user and not at Vanraso yet. It has its id from the start, so sending it again is not a second message.
 package final class Unsent: Codable {
     let id: String
     var conversation: String

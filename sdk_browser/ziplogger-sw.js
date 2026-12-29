@@ -1,5 +1,5 @@
 /*
- * ZipLogger push notifications. Serve this file from your own site, at the top level (https://example.com/ziplogger-sw.js),
+ * Vanraso push notifications. Serve this file from your own site, at the top level (https://example.com/ziplogger-sw.js),
  * or add importScripts('/ziplogger-sw.js') to the service worker you already have and pass its address to attachEngage:
  * attachEngage(zl, { serviceWorker: '/sw.js' }). Without that option this file is registered and replaces yours.
  */

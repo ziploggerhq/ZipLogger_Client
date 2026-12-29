@@ -1,7 +1,7 @@
 'use strict'
 
 /**
- * Winston transport for ZipLogger.
+ * Winston transport for Vanraso.
  *
  *   const winston = require('winston')
  *   const { ZipLoggerTransport } = require('ziplogger/winston')

@@ -1,12 +1,12 @@
 {
   "name": "ziplogger/ziplogger",
-  "description": "ZipLogger PHP SDK: core client, Monolog handler and PSR-3 logger. Batching, retries, backpressure, automatic enrichment. Plus Bot Protection middleware (plain PHP, PSR-15, Laravel).",
+  "description": "Vanraso PHP SDK: core client, Monolog handler and PSR-3 logger. Batching, retries, backpressure, automatic enrichment. Plus Bot Protection middleware (plain PHP, PSR-15, Laravel).",
   "type": "library",
   "license": "MIT",
-  "keywords": ["ziplogger", "logging", "monolog", "psr-3", "observability", "logs", "bot-protection", "psr-15", "middleware"],
-  "homepage": "https://ziplogger.ai",
+  "keywords": ["vanraso", "ziplogger", "logging", "monolog", "psr-3", "observability", "logs", "bot-protection", "psr-15", "middleware"],
+  "homepage": "https://vanraso.com",
   "authors": [
-    { "name": "ZipLogger", "email": "support@ziplogger.ai", "homepage": "https://ziplogger.ai" }
+    { "name": "Vanraso", "email": "support@ziplogger.ai", "homepage": "https://vanraso.com" }
   ],
   "support": {
     "issues": "https://github.com/ziploggerhq/ZipLogger_Client/issues",

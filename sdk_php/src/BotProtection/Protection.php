@@ -194,7 +194,7 @@ final class Protection
             $this->store->maybeRefresh();
             $this->store->maybeReport();
         } catch (Throwable $e) {
-            $this->log('error', 'ZipLogger Bot Protection: background refresh failed: ' . $e->getMessage());
+            $this->log('error', 'Vanraso Bot Protection: background refresh failed: ' . $e->getMessage());
         }
     }
 
@@ -204,7 +204,7 @@ final class Protection
         if (!$this->options->configured()) {
             if (!self::$warnedUnconfigured) {
                 self::$warnedUnconfigured = true;
-                $this->log('warning', 'ZipLogger Bot Protection is not configured (apiKey); no rule is enforced.');
+                $this->log('warning', 'Vanraso Bot Protection is not configured (apiKey); no rule is enforced.');
             }
 
             return;
@@ -348,7 +348,7 @@ final class Protection
     private function failed(Throwable $e, string $rawPath): void
     {
         try {
-            $this->log('error', "ZipLogger Bot Protection could not evaluate {$rawPath}; the request was allowed. " . get_class($e) . ': ' . $e->getMessage(), $e);
+            $this->log('error', "Vanraso Bot Protection could not evaluate {$rawPath}; the request was allowed. " . get_class($e) . ': ' . $e->getMessage(), $e);
             $this->recorder->error('evaluation failed: ' . (new \ReflectionClass($e))->getShortName(), $this->options->nowMs());
         } catch (Throwable) {
         }

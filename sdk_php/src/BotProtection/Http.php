@@ -7,7 +7,7 @@ namespace ZipLogger\BotProtection;
 use RuntimeException;
 
 /**
- * The two calls Bot Protection makes to ZipLogger (policy fetch, report), over ext-curl with short timeouts:
+ * The two calls Bot Protection makes to Vanraso (policy fetch, report), over ext-curl with short timeouts:
  * they can run inside a request.
  *
  * @internal

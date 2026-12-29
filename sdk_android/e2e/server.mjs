@@ -1,4 +1,4 @@
-// A stand-in for ZipLogger that speaks what the chat needs of docs/engage/API_REFERENCE.md, for the tests of the sample app.
+// A stand-in for Vanraso that speaks what the chat needs of docs/engage/API_REFERENCE.md, for the tests of the sample app.
 //   node server.mjs [port]        15960, which the emulator reaches as 10.0.2.2:15960
 // It keeps everything in memory. `/_test/…` is the other side of it: what the team answers, what is broken, and what was asked.
 import { createHmac } from 'node:crypto'

@@ -1,9 +1,11 @@
 # ziplogger (Ruby)
 
-Ruby SDK for [ZipLogger](https://ziplogger.ai) — a standard-library-only client plus a
+Ruby SDK for [Vanraso](https://vanraso.com) — a standard-library-only client plus a
 `::Logger` you can hand to Rails, Sidekiq, Rack, or your own code. Batching, retry with
 backoff (429-aware), drop-on-backpressure, automatic enrichment. Ruby ≥ 3.0, **zero
 dependencies**.
+
+> Vanraso was called ZipLogger until December 2026. Package names, class names, settings and your existing code stay the same.
 
 ```bash
 gem install ziplogger        # or in your Gemfile: gem "ziplogger"
@@ -14,7 +16,7 @@ gem install ziplogger        # or in your Gemfile: gem "ziplogger"
 ```ruby
 require "ziplogger"
 
-client = Ziplogger::Client.new(endpoint: "https://app.ziplogger.ai", api_key: "zk_...")
+client = Ziplogger::Client.new(endpoint: "https://app.vanraso.com", api_key: "zk_...")
 logger = Ziplogger::Logger.new(client)          # a real ::Logger that ships every record
 
 logger.info("Order created")
@@ -28,14 +30,14 @@ logger.add(Logger::WARN, "Slow query", "ActiveRecord")                    # prog
 ```ruby
 # config/initializers/ziplogger.rb
 if ENV["ZIPLOGGER_API_KEY"].present?
-  client = Ziplogger::Client.new(endpoint: "https://app.ziplogger.ai",
+  client = Ziplogger::Client.new(endpoint: "https://app.vanraso.com",
                                  api_key: ENV["ZIPLOGGER_API_KEY"], source: "web")
   Rails.logger.broadcast_to(Ziplogger::Logger.new(client))      # Rails 7.1+
   # Rails < 7.1: Rails.logger.extend(ActiveSupport::Logger.broadcast(Ziplogger::Logger.new(client)))
 end
 ```
 
-Rails keeps writing its own log; ZipLogger receives a copy of every record. See
+Rails keeps writing its own log; Vanraso receives a copy of every record. See
 [docs/ruby.md](../docs/ruby.md) for Puma, Sidekiq, `Rails.error`, and request context.
 
 ## Core client (any framework, or none)
@@ -50,9 +52,9 @@ client.close        # flush on shutdown (also installed as an at_exit hook)
 ## Bot Protection (Rack middleware)
 
 Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
-configure in ZipLogger (**Bot Protection** in the app). ZipLogger issues a short-lived signed token
+configure in Vanraso (**Bot Protection** in the app). Vanraso issues a short-lived signed token
 to verified visitors; this middleware checks it locally against your site's public keys. Nothing on
-the request path waits on ZipLogger. Opt in with `require "ziplogger/bot_protection"` (it is not
+the request path waits on Vanraso. Opt in with `require "ziplogger/bot_protection"` (it is not
 loaded by `require "ziplogger"`).
 
 ```ruby

@@ -12,7 +12,7 @@ import java.io.Closeable
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
- * The two-way chat of ZipLogger Engage in an Android app. Call everything on the main thread; listeners are called there too.
+ * The two-way chat of Vanraso Engage in an Android app. Call everything on the main thread; listeners are called there too.
  * Nothing here throws into the app, also not for a null from Java: what goes wrong is in logcat under `ZipLoggerChat`, without
  * anything a user wrote.
  */

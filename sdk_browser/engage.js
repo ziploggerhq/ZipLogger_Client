@@ -1,6 +1,6 @@
 /**
- * ZipLogger Engage for @ziplogger/browser: the messages, tours, checklists, surveys, NPS, announcements, changelog,
- * feedback form, chat and push notifications that are set up in ZipLogger → Engage.
+ * Vanraso Engage for @ziplogger/browser: the messages, tours, checklists, surveys, NPS, announcements, changelog,
+ * feedback form, chat and push notifications that are set up in Vanraso → Engage.
  *
  *   import { ZipLoggerBrowser } from '@ziplogger/browser'
  *   import { attachEngage } from '@ziplogger/browser/engage'
@@ -9,8 +9,8 @@
  *   const engage = attachEngage(zl)
  *   zl.identify('user_1', { plan: 'pro' })                  // properties are attributes audiences can use
  *
- * ZipLogger decides who gets what; this file decides when, on the page, and loads the code that draws each kind only
- * when there is one to draw. Nothing it does waits on the page or throws into it: when ZipLogger cannot be reached, the
+ * Vanraso decides who gets what; this file decides when, on the page, and loads the code that draws each kind only
+ * when there is one to draw. Nothing it does waits on the page or throws into it: when Vanraso cannot be reached, the
  * site simply has no messages.
  */
 import { Outbox } from './engage/outbox.js'
@@ -125,7 +125,7 @@ class Engage {
   emit(type, detail) { for (const fn of [...(this.listeners.get(type) || []), ...(this.listeners.get('*') || [])]) { try { fn(detail, type) } catch (e) { setTimeout(() => { throw e }) } } }
   after(ms, fn) { const t = setTimeout(() => { this.timers.delete(t); this.guard(fn) }, ms); this.timers.add(t); return t }
 
-  // ---- talking to ZipLogger ---------------------------------------------------------------------------------------
+  // ---- talking to Vanraso ---------------------------------------------------------------------------------------
 
   caller() {
     const { userId, anonymousId, sessionId } = this.client.identity
@@ -181,11 +181,11 @@ class Engage {
     const d = r.data || {}
     if (d.identity?.refused && !this.refusalTold) {
       this.refusalTold = true
-      console.warn('ZipLogger Engage: this workspace only accepts signed user ids, and the signature is missing or wrong. The visitor is treated as anonymous. See setUser({ userHash }).')
+      console.warn('Vanraso Engage: this workspace only accepts signed user ids, and the signature is missing or wrong. The visitor is treated as anonymous. See setUser({ userHash }).')
     }
     if (d.identity?.accountRefused && !d.identity.refused && !this.accountTold) {
       this.accountTold = true
-      console.warn('ZipLogger Engage: the account id was not accepted, because its signature is missing or wrong. See setUser({ accountHash }).')
+      console.warn('Vanraso Engage: the account id was not accepted, because its signature is missing or wrong. See setUser({ accountHash }).')
     }
     this.ttl = setTimeout(() => { if (document.visibilityState === 'hidden') this.stale = true; else this.askSoon(0) }, (d.incomplete ? 30 : Math.max(30, d.ttlSeconds || 300)) * 1000)
     await this.apply(d)
@@ -689,7 +689,7 @@ class Engage {
     this.report(exp, 'task_complete', { taskId })
     this.syncChecklist()
     this.evaluate()
-    // ZipLogger marks the whole list complete when it is asked next.
+    // Vanraso marks the whole list complete when it is asked next.
     if (this.progress(exp.id).complete) this.askSoon(300)
     return true
   }

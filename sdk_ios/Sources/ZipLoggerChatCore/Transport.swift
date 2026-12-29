@@ -88,7 +88,7 @@ private final class Receiver: NSObject, URLSessionDataDelegate, @unchecked Senda
     }
 }
 
-/// ZipLogger's address and key, and how a call is made.
+/// Vanraso's address and key, and how a call is made.
 @MainActor package final class Service {
     package let base: URL, key: String
     private let transport: Transport

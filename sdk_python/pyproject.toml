@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "ziplogger"
 version = "0.6.0"
-description = "Python logging handler for ZipLogger (batching, retries, backpressure, automatic enrichment; standard library only) and Bot Protection middleware for WSGI and ASGI."
+description = "Python logging handler for Vanraso (batching, retries, backpressure, automatic enrichment; standard library only) and Bot Protection middleware for WSGI and ASGI."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "ZipLogger" }]
-keywords = ["logging", "ziplogger", "observability", "logs"]
+authors = [{ name = "Vanraso" }]
+keywords = ["logging", "vanraso", "ziplogger", "observability", "logs"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
@@ -24,7 +24,7 @@ classifiers = [
 bot-protection = ["cryptography>=41"]
 
 [project.urls]
-Homepage = "https://ziplogger.ai"
+Homepage = "https://vanraso.com"
 Documentation = "https://github.com/ziploggerhq/ZipLogger_Client/blob/main/docs/python.md"
 Source = "https://github.com/ziploggerhq/ZipLogger_Client"
 Issues = "https://github.com/ziploggerhq/ZipLogger_Client/issues"

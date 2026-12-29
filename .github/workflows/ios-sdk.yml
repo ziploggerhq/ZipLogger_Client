@@ -1,7 +1,7 @@
 name: iOS SDK
 
 # Builds and tests the chat for iOS apps (sdk_ios). It publishes nothing: Swift Package Manager reads a tag of this repository.
-# No secrets and no access to any ZipLogger: a stand-in server on the runner answers the app.
+# No secrets and no access to any Vanraso: a stand-in server on the runner answers the app.
 
 on:
   workflow_dispatch:

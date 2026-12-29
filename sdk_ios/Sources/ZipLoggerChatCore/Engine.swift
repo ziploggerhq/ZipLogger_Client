@@ -42,7 +42,7 @@ import Foundation
     package var onChange: () -> Void = {}
     package var onUnread: (Int) -> Void = { _ in }
     package var onAvailable: (Bool) -> Void = { _ in }
-    /// The team answered in the conversation that is read. Told once for each look at ZipLogger that found something.
+    /// The team answered in the conversation that is read. Told once for each look at Vanraso that found something.
     package var onAnswer: (_ conversation: String, _ answers: [Message]) -> Void = { _, _ in }
 
     package init(service: Service, memory: Memory, clock: Clock, device: Device, labels: Labels, awake: Bool, warn: @escaping (String) -> Void) {
@@ -155,7 +155,7 @@ import Foundation
             failures += 1
             askedAt = nil
             if awake { askSoon(r.refused ? 900_000 : max(r.retryAfterMs ?? 0, backoffMs(failures))) }
-            if r.refused { warn("ZipLogger refused the app's key or address (\(r.status)).") }
+            if r.refused { warn("Vanraso refused the app's key or address (\(r.status)).") }
             return
         }
         failures = 0

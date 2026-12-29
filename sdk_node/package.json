@@ -1,7 +1,7 @@
 {
   "name": "ziplogger",
   "version": "0.8.0",
-  "description": "ZipLogger Node.js SDK \u2014 core client, Pino and Winston transports, Bot Protection middleware for Express, and the ziplogger CLI for releases, deploys, source maps and symbol files from CI.",
+  "description": "Vanraso Node.js SDK \u2014 core client, Pino and Winston transports, Bot Protection middleware for Express, and the ziplogger CLI for releases, deploys, source maps and symbol files from CI.",
   "license": "MIT",
   "main": "index.js",
   "types": "index.d.ts",
@@ -37,6 +37,7 @@
     "test": "node --test test/client.test.mjs test/sessions.test.mjs test/cli.test.mjs test/cli-symbols.test.mjs test/bot-protection.test.mjs"
   },
   "keywords": [
+    "vanraso",
     "ziplogger",
     "logging",
     "pino",
@@ -66,11 +67,11 @@
       "optional": true
     }
   },
-  "homepage": "https://ziplogger.ai",
+  "homepage": "https://vanraso.com",
   "bugs": {
     "url": "https://github.com/ziploggerhq/ZipLogger_Client/issues"
   },
-  "author": "ZipLogger",
+  "author": "Vanraso",
   "files": [
     "README.md",
     "index.d.ts",

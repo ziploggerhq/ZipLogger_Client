@@ -3,9 +3,9 @@ import UIKit
 import os
 import ZipLoggerChatCore
 
-/// How the chat looks: the platform's own controls, or the panel of ZipLogger's browser SDK. Both show the same conversations.
+/// How the chat looks: the platform's own controls, or the panel of Vanraso's browser SDK. Both show the same conversations.
 @objc(ZLChatLook) public enum ZipLoggerChatLook: Int {
-    /// What the workspace chose in ZipLogger: Engage → Settings → Chat → "In mobile apps".
+    /// What the workspace chose in Vanraso: Engage → Settings → Chat → "In mobile apps".
     case auto
     case native
     case web
@@ -13,7 +13,7 @@ import ZipLoggerChatCore
 
 @objc(ZLChatOptions) public final class ZipLoggerChatOptions: NSObject {
     /// https only, except http to `localhost`, `127.0.0.1` and `10.0.2.2`.
-    @objc public var endpoint = "https://app.ziplogger.ai"
+    @objc public var endpoint = "https://app.vanraso.com"
     @objc public var look = ZipLoggerChatLook.auto
     /// Texts of your own in place of the English ones, see the README for the keys.
     @objc public var labels: [String: String] = [:]
@@ -31,7 +31,7 @@ import ZipLoggerChatCore
     }
 }
 
-/// ZipLogger's chat inside your app. Everything is called on the main thread, and nothing throws into the app.
+/// Vanraso's chat inside your app. Everything is called on the main thread, and nothing throws into the app.
 ///
 ///     ZipLoggerChat.shared.start(apiKey: "zk_...")
 ///     ZipLoggerChat.shared.open()
@@ -254,7 +254,7 @@ import ZipLoggerChatCore
 
     // ---- push -----------------------------------------------------------------------------------------------------------
 
-    /// The token of `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`; nil = no notifications any more. ZipLogger never
+    /// The token of `application(_:didRegisterForRemoteNotificationsWithDeviceToken:)`; nil = no notifications any more. Vanraso never
     /// asks the user for permission.
     @objc public func setPushToken(_ token: Data?) {
         let hex = token.map { $0.map { String(format: "%02x", $0) }.joined() }

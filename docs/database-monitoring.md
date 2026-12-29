@@ -1,6 +1,6 @@
 # PostgreSQL monitoring and application-operation service levels
 
-The current ZipLogger implementation supports PostgreSQL inventory, health and IO, query counter trends,
+The current Vanraso implementation supports PostgreSQL inventory, health and IO, query counter trends,
 sanitized SQL and structural plans, blocking investigations, probe and application-operation service levels,
 and incident monitors. Use the PostgreSQL page's setup wizard to download the customer installation bundle.
 Database credentials stay in the customer Collector/probe. Use verified PostgreSQL and upstream HTTPS TLS,

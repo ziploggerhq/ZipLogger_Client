@@ -1,5 +1,5 @@
 """Tests for ziplogger.bot_protection: the shared conformance vectors, and the WSGI and ASGI middleware
-against a local fake ZipLogger (policy with ETag/304, report capture, 401 on a wrong key).
+against a local fake Vanraso (policy with ETag/304, report capture, 401 on a wrong key).
 
 Run:  python -m unittest discover sdk_python/tests -v
 Needs the "cryptography" package (pip install "ziplogger[bot-protection]"); without it only the
@@ -249,7 +249,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(len(r.drain()["counters"]), 5000)
 
 
-# ---- the middleware against a fake ZipLogger --------------------------------------------------
+# ---- the middleware against a fake Vanraso --------------------------------------------------
 
 
 class FakeZipLogger:
@@ -663,7 +663,7 @@ class MiddlewareContract:
         mw.client.report()
         self.assertEqual(self.zl.reports[-1]["counters"], [])
 
-    # -- ZipLogger unreachable
+    # -- Vanraso unreachable
 
     def test_without_a_policy_the_configured_fail_mode_applies(self):
         self.zl.policy_status = 503

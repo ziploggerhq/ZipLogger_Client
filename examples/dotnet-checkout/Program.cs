@@ -3,11 +3,11 @@
 // A small ASP.NET Core service that the browser storefront calls. It shows the
 // two .NET packages together:
 //
-//   ZipLogger.Extensions.Logging   every ILogger<T> call ships to ZipLogger, and
+//   ZipLogger.Extensions.Logging   every ILogger<T> call ships to Vanraso, and
 //                                  registers IEventTracker for product analytics
 //   ZipLogger.Metrics.AspNetCore   request duration, status, and route as metrics
 //
-// Nothing in the handlers below knows about ZipLogger for *logging*. They log through
+// Nothing in the handlers below knows about Vanraso for *logging*. They log through
 // ILogger the way any ASP.NET Core service already does.
 //
 // Events are different, and deliberately explicit: IEventTracker.Track() is called for
@@ -26,7 +26,7 @@ using ZipLogger.Metrics.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var endpoint = Environment.GetEnvironmentVariable("ZIPLOGGER_ENDPOINT") ?? "https://app.ziplogger.ai";
+var endpoint = Environment.GetEnvironmentVariable("ZIPLOGGER_ENDPOINT") ?? "https://app.vanraso.com";
 var apiKey = Environment.GetEnvironmentVariable("ZIPLOGGER_API_KEY") ?? "";
 var environment = Environment.GetEnvironmentVariable("ZIPLOGGER_ENVIRONMENT") ?? "production";
 

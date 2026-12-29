@@ -1,4 +1,4 @@
-// What the ZipLogger dashboard can do on a page its user opened from it: point at an element, and show a draft in place.
+// What the Vanraso dashboard can do on a page its user opened from it: point at an element, and show a draft in place.
 // It runs only when the page was opened with ?zl_engage=1, and only listens to the dashboard that opened it.
 import { el, look, surface, LAYER } from './dom.js'
 

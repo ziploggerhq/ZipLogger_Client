@@ -8,8 +8,8 @@ use stdClass;
 use Throwable;
 
 /**
- * Verification tokens: ES256 JWS of type "zlbv", issued by ZipLogger and checked locally against the public
- * P-256 keys in the site's protection policy with ext-openssl. Nothing on the request path asks ZipLogger.
+ * Verification tokens: ES256 JWS of type "zlbv", issued by Vanraso and checked locally against the public
+ * P-256 keys in the site's protection policy with ext-openssl. Nothing on the request path asks Vanraso.
  *
  * Statuses (shared with every other implementation): missing, valid, malformed, bad_signature, unknown_key,
  * expired, not_yet_valid, wrong_tenant, wrong_site, wrong_session, wrong_browser, revoked.

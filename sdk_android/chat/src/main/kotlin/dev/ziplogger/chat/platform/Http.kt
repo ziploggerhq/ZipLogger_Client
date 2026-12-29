@@ -26,7 +26,7 @@ internal fun InputStream.readUpTo(limit: Int): ByteArray {
     }
 }
 
-/** JSON to ZipLogger and back, with what Android has. `scheduler` is the thread that asks and gets the answer. */
+/** JSON to Vanraso and back, with what Android has. `scheduler` is the thread that asks and gets the answer. */
 internal class Http(
     private val endpoint: String,
     private val apiKey: String,
@@ -81,7 +81,7 @@ internal class Http(
                 c.outputStream.use { it.write(bytes) }
                 val status = c.responseCode
                 val wait = (c.getHeaderField("Retry-After")?.trim()?.toLongOrNull() ?: 0).coerceIn(0, 3600) * 1000
-                // ZipLogger never sends one somewhere else. The sign-in page of a wireless network does.
+                // Vanraso never sends one somewhere else. The sign-in page of a wireless network does.
                 if (status in 300..399) { c.disconnect(); return Answer(0) }
                 if (status !in 200..299) { c.errorStream?.use { it.readUpTo(MAX_ANSWER) }; return Answer(status, null, wait) }
                 val answer = c.inputStream.use { it.readUpTo(MAX_ANSWER) }

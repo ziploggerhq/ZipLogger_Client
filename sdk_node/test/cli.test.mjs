@@ -24,7 +24,7 @@ function repository() {
   return { dir, shas, cleanup: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
-/** A fake ZipLogger: records requests, answers from a table of handlers keyed by "METHOD path". */
+/** A fake Vanraso: records requests, answers from a table of handlers keyed by "METHOD path". */
 function server(handlers) {
   const calls = []
   const fetch = async (url, init) => {

@@ -91,7 +91,7 @@ internal class Runtime(private val context: Context, val settings: Settings, pri
     @Volatile private var toldUnreachable = false
 
     init {
-        // One folder for each ZipLogger: a test server never gets the secrets of the real one. Not in backups.
+        // One folder for each Vanraso: a test server never gets the secrets of the real one. Not in backups.
         val name = Engine.short(settings.endpoint)
         val folder by lazy { File(context.noBackupFilesDir, "ziplogger-chat/$name").also { it.mkdirs() } }
         // And its own key, so that a new one for this folder does not make the secrets of the others unreadable.
@@ -149,7 +149,7 @@ internal class Runtime(private val context: Context, val settings: Settings, pri
         val files = loaded ?: return null
         files.get()
         val (state, answer, chat, secrets) = shelves
-        val http = Http(settings.endpoint, settings.apiKey, network, scheduler, agent = agent()) { e -> if (!toldUnreachable) { toldUnreachable = true; Log.w(ZipLoggerChat.TAG, "ZipLogger cannot be reached (${e.javaClass.simpleName})" + if (e.message?.contains("CLEARTEXT", true) == true) ": this app does not allow http to that address" else "") } }
+        val http = Http(settings.endpoint, settings.apiKey, network, scheduler, agent = agent()) { e -> if (!toldUnreachable) { toldUnreachable = true; Log.w(ZipLoggerChat.TAG, "Vanraso cannot be reached (${e.javaClass.simpleName})" + if (e.message?.contains("CLEARTEXT", true) == true) ": this app does not allow http to that address" else "") } }
         val e = Engine(
             Setup(settings.apiKey, settings.endpoint, settings.appVersion), Shelves(state, answer, chat, secrets), http, scheduler,
             { UUID.randomUUID().toString() }, System::currentTimeMillis, { locale().toLanguageTag() }, { TimeZone.getDefault().id },

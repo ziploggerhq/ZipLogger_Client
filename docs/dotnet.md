@@ -1,6 +1,6 @@
 # .NET
 
-Your application code never references ZipLogger. It logs through the standard abstractions
+Your application code never references Vanraso. It logs through the standard abstractions
 (`ILogger` or Serilog), and the provider or sink ships entries in the background.
 
 | Package | Use it for |
@@ -22,7 +22,7 @@ dotnet add package ZipLogger.Extensions.Logging
 // Program.cs
 builder.Logging.AddZipLogger(options =>
 {
-    options.Endpoint = "https://app.ziplogger.ai";
+    options.Endpoint = "https://app.vanraso.com";
     options.ApiKey   = "zk_...";
 });
 ```
@@ -33,7 +33,7 @@ Or configure from `appsettings.json` and call `builder.Logging.AddZipLogger();` 
 {
   "Logging": {
     "ZipLogger": {
-      "Endpoint": "https://app.ziplogger.ai",
+      "Endpoint": "https://app.vanraso.com",
       "ApiKey": "zk_...",
       "LogLevel": {
         "Default": "Information",
@@ -45,7 +45,7 @@ Or configure from `appsettings.json` and call `builder.Logging.AddZipLogger();` 
 }
 ```
 
-The `LogLevel` section is a per-provider filter, so you can ship warnings and above to ZipLogger
+The `LogLevel` section is a per-provider filter, so you can ship warnings and above to Vanraso
 while the console still shows everything. Filtering here is the right lever for volume: anything the
 provider accepts counts toward your quota.
 
@@ -113,7 +113,7 @@ dotnet add package ZipLogger.Serilog
 
 ```csharp
 Log.Logger = new LoggerConfiguration()
-    .WriteTo.ZipLogger("https://app.ziplogger.ai", "zk_...")
+    .WriteTo.ZipLogger("https://app.vanraso.com", "zk_...")
     .CreateLogger();
 ```
 
@@ -124,7 +124,7 @@ Log.Logger = new LoggerConfiguration()
     .Enrich.FromLogContext()
     .WriteTo.Console()
     .WriteTo.ZipLogger(
-        endpoint: "https://app.ziplogger.ai",
+        endpoint: "https://app.vanraso.com",
         apiKey: "zk_...",
         configure: o =>
         {
@@ -136,7 +136,7 @@ Log.Logger = new LoggerConfiguration()
     .CreateLogger();
 ```
 
-Serilog properties become ZipLogger fields, and `LogContext` pushes ride along:
+Serilog properties become Vanraso fields, and `LogContext` pushes ride along:
 
 ```csharp
 using (LogContext.PushProperty("orderId", order.Id))
@@ -158,7 +158,7 @@ dotnet add package ZipLogger.Client
 ```csharp
 await using ILogShipper shipper = new ZipLoggerShipper(new ZipLoggerClientOptions
 {
-    Endpoint = "https://app.ziplogger.ai",
+    Endpoint = "https://app.vanraso.com",
     ApiKey   = "zk_...",
     Source   = "import-tool",
 });
@@ -171,7 +171,7 @@ shipper.Enqueue(new ClientLogEntry
 });
 
 if (shipper.DroppedCount > 0)
-    Console.Error.WriteLine($"ZipLogger dropped {shipper.DroppedCount} entries");
+    Console.Error.WriteLine($"Vanraso dropped {shipper.DroppedCount} entries");
 ```
 
 `Enqueue` never blocks and never throws. Disposal flushes, bounded by `ShutdownTimeout`.
@@ -279,7 +279,7 @@ before the batch ships:
 ```csharp
 using var factory = LoggerFactory.Create(b => b.AddZipLogger(o =>
 {
-    o.Endpoint = "https://app.ziplogger.ai";
+    o.Endpoint = "https://app.vanraso.com";
     o.ApiKey = "zk_...";
     o.FlushInterval = TimeSpan.FromMilliseconds(250);
 }));
@@ -297,7 +297,7 @@ if (!string.IsNullOrEmpty(builder.Configuration["Logging:ZipLogger:ApiKey"]))
     builder.Logging.AddZipLogger();
 ```
 
-In tests, add no ZipLogger provider at all. There is no need to guard individual logging calls.
+In tests, add no Vanraso provider at all. There is no need to guard individual logging calls.
 
 ### Containers
 
@@ -313,7 +313,7 @@ See the [configuration reference](configuration.md) for the full variable list.
 ## Monitoring the shipper itself
 
 `DroppedCount` only grows when something is wrong: a full queue means you are producing faster than
-the network drains, and exhausted retries mean ZipLogger was unreachable or the key is bad.
+the network drains, and exhausted retries mean Vanraso was unreachable or the key is bad.
 
 The `ILogger` provider and the Serilog sink own their shipper internally, so there is nothing to
 inject. To observe loss, construct the shipper yourself and register it as a singleton, which also
@@ -333,7 +333,7 @@ public sealed class ShipperHealthCheck(ILogShipper shipper) : IHealthCheck
     public Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext ctx, CancellationToken ct) =>
         Task.FromResult(shipper.DroppedCount == 0
             ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Degraded($"ZipLogger dropped {shipper.DroppedCount} entries"));
+            : HealthCheckResult.Degraded($"Vanraso dropped {shipper.DroppedCount} entries"));
 }
 ```
 
@@ -345,8 +345,8 @@ inject it and read `DroppedCount` directly.
 - **Metrics (APM):** `ZipLogger.Metrics.AspNetCore` times every request and powers the Metrics
   page's avg/p95 latency and throughput series, plus `Record()` and `TimeJob()` for custom
   measurements. See [metrics](metrics.md).
-- **Traces:** use the standard OpenTelemetry packages and point the OTLP exporter at ZipLogger.
-  There is no ZipLogger-specific tracing package to learn. See [tracing](tracing.md).
+- **Traces:** use the standard OpenTelemetry packages and point the OTLP exporter at Vanraso.
+  There is no Vanraso-specific tracing package to learn. See [tracing](tracing.md).
 
 ## Troubleshooting
 

@@ -95,10 +95,10 @@ import XCTest
     func testAnEndpointIsHttpsOrThisMachine() async {
         let transport = Phone()
         let at = { Service(endpoint: $0, key: "zk_1", transport: transport)?.base.absoluteString }
-        XCTAssertEqual(at("https://app.ziplogger.ai/"), "https://app.ziplogger.ai")
+        XCTAssertEqual(at("https://app.vanraso.com/"), "https://app.vanraso.com")
         XCTAssertEqual(at("http://localhost:5080"), "http://localhost:5080")
         XCTAssertEqual(at("http://127.0.0.1:5080//"), "http://127.0.0.1:5080")
-        for bad in ["http://app.ziplogger.ai", "http://localhost.evil.example", "ftp://localhost", "app.ziplogger.ai", "https://u:p@a.example", "https://a.example?x=1", "https://a.example#x", ""] { XCTAssertNil(at(bad), bad) }
+        for bad in ["http://app.vanraso.com", "http://localhost.evil.example", "ftp://localhost", "app.vanraso.com", "https://u:p@a.example", "https://a.example?x=1", "https://a.example#x", ""] { XCTAssertNil(at(bad), bad) }
         for bad in ["", " ", "a\nb", "ключ"] { XCTAssertNil(Service(endpoint: "https://a.example", key: bad, transport: transport), bad) }
     }
 

@@ -27,7 +27,7 @@ observations per page (configurable 1–1000). Sampling is deterministic by sess
 Invalid sampling rates disable collection. LCP and INP are milliseconds; CLS is a
 unitless score; FCP and TTFB (0.8.0) are milliseconds. Hard document visits are
 measured; SPA route transitions are not independent Web Vital visits. Missing
-measurements are unknown. ZipLogger computes p50/p75/p95 on the server over every
+measurements are unknown. Vanraso computes p50/p75/p95 on the server over every
 collected event in the window. Sampled visits never represent the full visitor population.
 
 ## What 0.8.0 collects besides the vitals
@@ -44,7 +44,7 @@ event follows the same consent, sampling and route rules as the vitals.
 
 URLs are reduced to host and path: the query and fragment are dropped and id-like path segments
 (numbers, UUIDs, long hex or token-like strings) become `:id`, so `/orders/12345` is
-`/orders/:id`. Requests to the ZipLogger endpoint itself are not reported. `method` is known
+`/orders/:id`. Requests to the Vanraso endpoint itself are not reported. `method` is known
 only for calls `instrumentFetch()` traced; those also carry the `traceId` that links the browser
 call to the backend trace (other calls report `unknown`). `status` comes from the browser's
 `responseStatus` where available (0 for opaque cross-origin responses).
@@ -96,4 +96,4 @@ SDK data lacks this marker and cannot be retrospectively classified reliably.
 
 Validate with `npm test` in `sdk_browser`. Server setup, real-browser fixture,
 bounded-distribution definitions, CI source maps and remaining acceptance gaps
-are maintained in ZipLogger's `docs/RUM.md` and `docs/ERROR-TRACKING.md`.
+are maintained in Vanraso's `docs/RUM.md` and `docs/ERROR-TRACKING.md`.

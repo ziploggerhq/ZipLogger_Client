@@ -1,11 +1,11 @@
 """Northwind Coffee — recommendations service (Python).
 
-Scores products for a shopper and ships every log line to ZipLogger. The service
+Scores products for a shopper and ships every log line to Vanraso. The service
 runs a synthetic traffic loop so a demo workspace always has live data.
 
 The interesting part for a demo is not the scoring, it is what the logs look like
 when something goes wrong: the ZeroDivisionError raised in score() below is a real
-exception from a real line, so the stack trace ZipLogger receives resolves to an
+exception from a real line, so the stack trace Vanraso receives resolves to an
 actual commit in this repository.
 """
 
@@ -16,7 +16,7 @@ import time
 
 from ziplogger import ZipLoggerHandler
 
-ENDPOINT = os.environ.get("ZIPLOGGER_ENDPOINT", "https://app.ziplogger.ai")
+ENDPOINT = os.environ.get("ZIPLOGGER_ENDPOINT", "https://app.vanraso.com")
 API_KEY = os.environ.get("ZIPLOGGER_API_KEY", "")
 INTERVAL = float(os.environ.get("DEMO_INTERVAL_SECONDS", "4"))
 
@@ -87,7 +87,7 @@ def serve_one_request():
             },
         )
     except ZeroDivisionError:
-        # Logging with exc_info gives ZipLogger the stack trace, which is what drives
+        # Logging with exc_info gives Vanraso the stack trace, which is what drives
         # "which commit broke this?" analysis.
         log.error(
             "Recommendation scoring failed for %s",

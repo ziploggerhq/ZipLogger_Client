@@ -128,7 +128,7 @@ public final class PolicyClient implements AutoCloseable {
     /** Fetches the policy once (blocking). Never throws; a failure keeps the last known policy. */
     public void refresh() {
         // Freshness counts from when the policy was asked for, not from when the answer arrived: a fetch that started
-        // before an outage and completes during it must not make the policy look newer than what ZipLogger last said.
+        // before an outage and completes during it must not make the policy look newer than what Vanraso last said.
         long askedAt = now.getAsLong();
         try {
             HttpRequest.Builder req = HttpRequest.newBuilder(URI.create(url("/bot/v1/policy")))
@@ -226,7 +226,7 @@ public final class PolicyClient implements AutoCloseable {
             refresh();
             if (now.getAsLong() - lastReport >= reportIntervalMs(policy)) report();
         } catch (RuntimeException e) {
-            logger.log(Level.WARNING, "ZipLogger Bot Protection: polling failed", e);
+            logger.log(Level.WARNING, "Vanraso Bot Protection: polling failed", e);
         } finally {
             synchronized (this) {
                 if (!stopped) {
@@ -267,7 +267,7 @@ public final class PolicyClient implements AutoCloseable {
     private void fail(String message) {
         lastError = message;
         recorder.error(message, now.getAsLong());
-        logger.warning("ZipLogger Bot Protection: " + message + ". The last known policy stays in force.");
+        logger.warning("Vanraso Bot Protection: " + message + ". The last known policy stays in force.");
     }
 
     private void loadCache() {
@@ -276,10 +276,10 @@ public final class PolicyClient implements AutoCloseable {
         try {
             Map<String, Object> m = Js.object(BpJson.parse(Files.readString(p, StandardCharsets.UTF_8)));
             Policy loaded = m == null ? null : Policy.fromMap(m);
-            // Enforced, but not proof that ZipLogger is reachable: lastSuccess stays unset.
+            // Enforced, but not proof that Vanraso is reachable: lastSuccess stays unset.
             if (loaded != null && loaded.isSupportedFormat()) policy = loaded;
         } catch (Exception e) {
-            logger.warning("ZipLogger Bot Protection: the policy cache " + p + " could not be read: " + message(e));
+            logger.warning("Vanraso Bot Protection: the policy cache " + p + " could not be read: " + message(e));
         }
     }
 
@@ -295,7 +295,7 @@ public final class PolicyClient implements AutoCloseable {
                 Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (Exception e) {
-            logger.warning("ZipLogger Bot Protection: the policy cache " + p + " could not be written: " + message(e));
+            logger.warning("Vanraso Bot Protection: the policy cache " + p + " could not be written: " + message(e));
         }
     }
 }

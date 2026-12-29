@@ -15,7 +15,7 @@ import ziplogger "github.com/ziploggerhq/ZipLogger_Client/sdk_go"
 
 ```go
 client, err := ziplogger.New(ziplogger.Options{
-    Endpoint: "https://app.ziplogger.ai",
+    Endpoint: "https://app.vanraso.com",
     APIKey:   os.Getenv("ZIPLOGGER_API_KEY"),
     Source:   "orders-api",
 })
@@ -62,7 +62,7 @@ request, pass it down, and every line inherits the fields.
 
 ### Level mapping
 
-| slog level | ZipLogger severity |
+| slog level | Vanraso severity |
 |---|---|
 | below `LevelInfo` | `debug` |
 | `LevelInfo` | `info` |
@@ -155,7 +155,7 @@ custom TLS, and tests:
 
 ```go
 client, _ := ziplogger.New(ziplogger.Options{
-    Endpoint:   "https://app.ziplogger.ai",
+    Endpoint:   "https://app.vanraso.com",
     APIKey:     "zk_...",
     HTTPClient: &http.Client{Timeout: 3 * time.Second, Transport: myTransport},
 })
@@ -196,7 +196,7 @@ NDJSON batches (default 100 per request, 2 s linger) to `/ingest/v1/logs`, retry
 
 Every entry is enriched with `environment`, `machineName`, and, from `ZIPLOGGER_RELEASE` /
 `ZIPLOGGER_COMMIT_SHA` / `GIT_COMMIT` or `Options`, the release and commit SHA that power
-ZipLogger's git regression detection.
+Vanraso's git regression detection.
 
 Export `Dropped()` somewhere you will notice it:
 
@@ -254,7 +254,7 @@ Go has no auto-instrumentation agent, so traces are wired in code with the stand
 
 ```go
 exp, _ := otlptracehttp.New(ctx,
-    otlptracehttp.WithEndpoint("app.ziplogger.ai"),
+    otlptracehttp.WithEndpoint("app.vanraso.com"),
     otlptracehttp.WithHeaders(map[string]string{"X-Api-Key": key}),
 )
 tp := sdktrace.NewTracerProvider(
@@ -280,9 +280,9 @@ See [tracing](tracing.md).
 ## Bot Protection middleware
 
 Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
-configure in ZipLogger (**Bot Protection** in the app). The browser SDK observes how a visitor behaves;
-ZipLogger scores it and issues a short-lived signed verification token (ES256); this middleware checks
-that token locally against your site's public keys. Nothing on the request path waits on ZipLogger.
+configure in Vanraso (**Bot Protection** in the app). The browser SDK observes how a visitor behaves;
+Vanraso scores it and issues a short-lived signed verification token (ES256); this middleware checks
+that token locally against your site's public keys. Nothing on the request path waits on Vanraso.
 Standard library only, Go 1.21 or newer.
 
 ```go
@@ -297,7 +297,7 @@ client code and out of your repository.
 ```go
 bp, err := botprotection.New(botprotection.Options{
     APIKey:          os.Getenv("ZIPLOGGER_BOTPROTECT_KEY"),
-    PolicyCachePath: "/var/cache/myapp/zl-policy.json", // keeps enforcing across a restart while ZipLogger is down
+    PolicyCachePath: "/var/cache/myapp/zl-policy.json", // keeps enforcing across a restart while Vanraso is down
 })
 if err != nil { panic(err) }       // only for an invalid option value
 defer bp.Close(context.Background()) // stops polling, sends the last report
@@ -343,7 +343,7 @@ The middleware reads the raw request target (`r.RequestURI`), so a router's moun
 
 - **Monitor** rules never block or challenge: they record `would_block` / `would_challenge`, so you can
   check the impact before you enforce.
-- A browser without a valid token (GET, `Accept: text/html`) is redirected to ZipLogger's verification
+- A browser without a valid token (GET, `Accept: text/html`) is redirected to Vanraso's verification
   page and comes back with a token, which the middleware moves into an `HttpOnly`, `SameSite=Lax`
   cookie before reloading the clean URL. Only a human token is ever stored that way.
 - Other requests get `401 {"error":"bot_verification_required","verifyUrl":…}` with
@@ -355,14 +355,14 @@ The middleware reads the raw request target (`r.RequestURI`), so a router's moun
   trusted network, configured under **Bot Protection → Trusted automation**.
 
 The middleware never takes your site down: any panic while it evaluates a request is recovered, logged,
-reported to ZipLogger, and the request goes through. A panic in your own handler is not touched.
+reported to Vanraso, and the request goes through. A panic in your own handler is not touched.
 
 ### Bot Protection options
 
 | Option | Default | Purpose |
 |---|---|---|
 | `APIKey` | required | Key with the `botprotect` scope. Without it a warning is logged and nothing is enforced |
-| `Endpoint` | `https://app.ziplogger.ai` | ZipLogger origin |
+| `Endpoint` | `https://app.vanraso.com` | Vanraso origin |
 | `PolicyCachePath` | none | File for the last good policy (written atomically), loaded at start |
 | `FailModeWithoutPolicy` | `open` | `closed` answers 503 `verification_unavailable` (`Retry-After: 30`) until a policy is loaded |
 | `AlwaysAllowPaths` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Never evaluated. An empty non-nil slice means none |
@@ -379,7 +379,7 @@ exclusion such as `/**.js` covers `GET` and `HEAD` only.
 A `POST` with an `X-HTTP-Method-Override` header also comes under the rules for the method it names. A `_method` form
 field is not read: if your app honours it, let the rule cover `POST` as well.
 
-Each rule also has its own fail mode for when ZipLogger becomes unreachable later: verification counts
+Each rule also has its own fail mode for when Vanraso becomes unreachable later: verification counts
 as unavailable when the policy has not been confirmed for `unavailableAfterSeconds` (180 s by default).
 Setup steps with your own site and key are in the app under **Bot Protection → Setup**.
 

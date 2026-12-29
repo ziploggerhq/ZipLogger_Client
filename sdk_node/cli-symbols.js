@@ -1,7 +1,7 @@
 'use strict'
 
 /**
- * `ziplogger symbols upload` (docs: https://ziplogger.ai/docs.html#symbol-files): ProGuard/R8 mappings, ELF libraries
+ * `ziplogger symbols upload` (docs: https://vanraso.com/docs.html#symbol-files): ProGuard/R8 mappings, ELF libraries
  * and dSYMs. Files go in parts named by their SHA-1, so a retry, or the next build with the same file, sends only what
  * the server does not have. A file is read a part at a time: a 500 MB library does not have to fit in memory.
  */

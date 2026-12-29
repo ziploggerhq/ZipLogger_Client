@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Request path readings and rule pattern matching (the same rules as every ZipLogger implementation, pinned by the
+ * Request path readings and rule pattern matching (the same rules as every Vanraso implementation, pinned by the
  * shared conformance vectors).
  *
  * <p><b>Why a path has several readings.</b> The filter cannot know how the application's router reads an unusual

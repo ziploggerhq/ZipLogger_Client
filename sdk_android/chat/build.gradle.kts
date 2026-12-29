@@ -67,8 +67,8 @@ publishing {
             afterEvaluate { from(components["release"]) }
             pom {
                 name = "ziplogger-chat-android"
-                description = "ZipLogger Engage's two-way chat in an Android app: with Android's own controls, or with the panel of the browser SDK. No dependencies except Kotlin's standard library."
-                url = "https://ziplogger.ai"
+                description = "Vanraso Engage's two-way chat in an Android app: with Android's own controls, or with the panel of the browser SDK. No dependencies except Kotlin's standard library."
+                url = "https://vanraso.com"
                 licenses {
                     license {
                         name = "MIT License"
@@ -79,8 +79,8 @@ publishing {
                 developers {
                     developer {
                         id = "ziplogger"
-                        name = "ZipLogger"
-                        url = "https://ziplogger.ai"
+                        name = "Vanraso"
+                        url = "https://vanraso.com"
                     }
                 }
                 scm {

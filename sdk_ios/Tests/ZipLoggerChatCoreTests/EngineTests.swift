@@ -4,7 +4,7 @@ import FoundationNetworking
 #endif
 @testable import ZipLoggerChatCore
 
-/// One app on one device, with a ZipLogger that answers what the test says.
+/// One app on one device, with a Vanraso that answers what the test says.
 @MainActor final class Phone: Transport {
     struct Call { let path: String, body: Body, request: URLRequest; subscript(_ key: String) -> JSON? { body[key] } }
     var calls: [Call] = []

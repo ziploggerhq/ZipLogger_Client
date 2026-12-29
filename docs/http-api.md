@@ -15,7 +15,7 @@ device, or a shipper you configure by hand.
 ## Endpoint
 
 ```
-POST https://app.ziplogger.ai/ingest/v1/logs
+POST https://app.vanraso.com/ingest/v1/logs
 X-Api-Key: zk_...
 Content-Type: application/json      (or application/x-ndjson)
 ```
@@ -24,7 +24,7 @@ Accepts a **single object**, a **JSON array**, or **NDJSON** (one JSON object pe
 what the official SDKs send).
 
 ```bash
-curl -X POST https://app.ziplogger.ai/ingest/v1/logs \
+curl -X POST https://app.vanraso.com/ingest/v1/logs \
   -H "X-Api-Key: zk_..." \
   -H "Content-Type: application/json" \
   -d '{"message":"hello","severity":"info","source":"cron-job"}'
@@ -33,7 +33,7 @@ curl -X POST https://app.ziplogger.ai/ingest/v1/logs \
 A batch as an array:
 
 ```bash
-curl -X POST https://app.ziplogger.ai/ingest/v1/logs \
+curl -X POST https://app.vanraso.com/ingest/v1/logs \
   -H "X-Api-Key: zk_..." -H "Content-Type: application/json" \
   -d '[{"message":"first","severity":"info"},{"message":"second","severity":"warn"}]'
 ```
@@ -44,7 +44,7 @@ The same batch as NDJSON:
 printf '%s\n' \
   '{"message":"first","severity":"info"}' \
   '{"message":"second","severity":"warn"}' \
-| curl -X POST https://app.ziplogger.ai/ingest/v1/logs \
+| curl -X POST https://app.vanraso.com/ingest/v1/logs \
     -H "X-Api-Key: zk_..." -H "Content-Type: application/x-ndjson" --data-binary @-
 ```
 
@@ -74,7 +74,7 @@ Severity is normalized, never rejected:
 
 - `warning` is accepted as an alias for `warn`.
 - Matching is case-insensitive, so `ERROR` and `error` are the same.
-- Any value ZipLogger does not recognize (including `trace` and `critical`) silently becomes
+- Any value Vanraso does not recognize (including `trace` and `critical`) silently becomes
   `info`. If a query for `severity=error` comes back empty, check the spelling you are sending.
 
 ### Conventional field names
@@ -158,7 +158,7 @@ Paid plans are sold by **daily ingest volume**: 1 GB a day on Pro, 3 GB on Team,
 
 Either way an exhausted quota answers `429` with a `Retry-After` header pointing at the next UTC midnight, plus a JSON body showing current usage. Official SDKs honor it automatically, so your application is never blocked by an exhausted quota.
 
-See [pricing](https://ziplogger.ai/pricing.html) for plan limits.
+See [pricing](https://vanraso.com/pricing.html) for plan limits.
 
 ## Troubleshooting
 

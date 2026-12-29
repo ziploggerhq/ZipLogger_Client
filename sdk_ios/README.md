@@ -1,7 +1,9 @@
-# ZipLogger chat for iOS
+# Vanraso chat for iOS
 
-The two-way chat of [ZipLogger](https://ziplogger.ai) inside an iPhone or iPad app: people write to you, your team answers in
-ZipLogger, and the answer arrives in the app. iOS 15 and later. No other packages.
+The two-way chat of [Vanraso](https://vanraso.com) inside an iPhone or iPad app: people write to you, your team answers in
+Vanraso, and the answer arrives in the app. iOS 15 and later. No other packages.
+
+> Vanraso was called ZipLogger until December 2026. Package names, class names, settings and your existing code stay the same.
 
 It comes in two looks, and you choose:
 
@@ -79,7 +81,7 @@ ZipLoggerChat.shared.start(apiKey: "zk_...", options: options)
 |---|---|
 | `look` | `.auto` (default): what the workspace chose; a change is used the next time the chat opens after the SDK heard of it, which can take some minutes. `.native` and `.web` decide it in the app |
 | `labels` | Your words, for another language or another tone. Missing ones are in English |
-| `endpoint` | Your own ZipLogger. `https`, or `http` for localhost |
+| `endpoint` | Your own Vanraso. `https`, or `http` for localhost |
 | `appVersion` | Default: the version of the app |
 
 Labels: `close`, `send`, `back`, `invalid`, `retry`, `unread`, `chat`, `conversation`, `conversations`, `newConversation`,

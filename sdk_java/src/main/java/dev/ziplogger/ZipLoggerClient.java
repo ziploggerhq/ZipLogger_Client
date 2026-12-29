@@ -21,9 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * ZipLogger Java SDK — JDK-only client (Java 17+).
+ * Vanraso Java SDK — JDK-only client (Java 17+).
  *
- * Mirrors the delivery semantics of every ZipLogger SDK:
+ * Mirrors the delivery semantics of every Vanraso SDK:
  * log() never blocks and never throws; a bounded queue drops on backpressure (counted);
  * NDJSON batches ship over HTTP with retry + exponential backoff honoring 429 Retry-After;
  * every entry is enriched with source, release, commit SHA, environment, and hostname.
@@ -90,9 +90,9 @@ public final class ZipLoggerClient implements AutoCloseable {
 
     public ZipLoggerClient(Options options) {
         if (options.endpoint == null || options.endpoint.isBlank())
-            throw new IllegalArgumentException("ZipLogger: endpoint is required");
+            throw new IllegalArgumentException("Vanraso: endpoint is required");
         if (options.apiKey == null || options.apiKey.isBlank())
-            throw new IllegalArgumentException("ZipLogger: apiKey is required");
+            throw new IllegalArgumentException("Vanraso: apiKey is required");
         this.options = options;
 
         String trimmed = options.endpoint.replaceAll("/+$", "");

@@ -13,7 +13,7 @@ use ZipLogger\BotProtection\Token;
 use ZipLogger\Tests\Support\StubServer;
 
 /**
- * Shared set-up for the middleware tests: a fake ZipLogger (tests/stub/bot-server.php under `php -S`), a fresh
+ * Shared set-up for the middleware tests: a fake Vanraso (tests/stub/bot-server.php under `php -S`), a fresh
  * cache directory per test, the conformance clock, and "requests" that are each a new Guard over a fresh
  * $_SERVER, exactly as PHP-FPM runs them.
  */
@@ -151,7 +151,7 @@ abstract class BotProtectionTestCase extends TestCase
         return $captured;
     }
 
-    /** @return list<array<string, mixed>> what the fake ZipLogger received on one path */
+    /** @return list<array<string, mixed>> what the fake Vanraso received on one path */
     protected function calls(string $path): array
     {
         return array_values(array_filter(self::$zl?->requests() ?? [], static fn (array $r): bool => $r['path'] === $path));

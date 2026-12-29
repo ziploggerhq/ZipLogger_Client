@@ -1,7 +1,7 @@
 # Product analytics (Events)
 
 Events are things **users did** — `checkout_started`, `product_viewed`, `signup_completed` — as
-opposed to things your code logged. ZipLogger stores them next to your logs and traces and joins
+opposed to things your code logged. Vanraso stores them next to your logs and traces and joins
 them on the same correlation ids, which is the point: when an error pattern appears, the Search
 page can answer *"what were users doing?"* with the actual journey
 (`product_viewed → add_to_cart → checkout_started → ❌ error`), the affected users, and where they
@@ -110,7 +110,7 @@ address's `utm_*` tags. Any SDK, or the HTTP API, can send the same event by han
 ziplogger.track('page_view', { path: location.pathname, referrer: document.referrer })
 ```
 
-At ingest ZipLogger reads the `utm_*` tags from the event's `url` before the query is stripped, keeps only the name
+At ingest Vanraso reads the `utm_*` tags from the event's `url` before the query is stripped, keeps only the name
 of an ad click id (`gclid`, `fbclid`, …, never its value), strips the referrer's query, and stamps each page view
 with `zl_channel` (Direct, Organic search, Paid search, Organic social, Paid social, AI assistants, Email, Referral,
 Display, Affiliates, Paid other, Other campaigns, or Internal for moves between your own pages) and `zl_source`.
@@ -123,7 +123,7 @@ Anything that can POST JSON can send events. Same authentication as log ingestio
 (`X-Api-Key`, an ingestion key from **Settings → API keys**):
 
 ```
-POST https://app.ziplogger.ai/ingest/v1/events
+POST https://app.vanraso.com/ingest/v1/events
 X-Api-Key: zk_...
 Content-Type: application/json      (or application/x-ndjson)
 ```
@@ -131,7 +131,7 @@ Content-Type: application/json      (or application/x-ndjson)
 Accepts a single object, a JSON array, or NDJSON — the same three shapes as `/ingest/v1/logs`.
 
 ```bash
-curl -X POST https://app.ziplogger.ai/ingest/v1/events \
+curl -X POST https://app.vanraso.com/ingest/v1/events \
   -H "X-Api-Key: zk_..." -H "Content-Type: application/json" \
   -d '{"name":"checkout_started","userId":"u-42","sessionId":"s-1","properties":{"amount":129.9}}'
 ```
@@ -169,7 +169,7 @@ off on 429 and drops silently rather than surfacing errors into your app.
 
 ## Limits
 
-Daily event caps are per plan (see [pricing](https://ziplogger.ai/pricing.html)); usage and the
+Daily event caps are per plan (see [pricing](https://vanraso.com/pricing.html)); usage and the
 day's remaining quota are on the Events page. Past the cap the API answers `429` + `Retry-After`
 until the UTC day resets — nothing crashes, and accepted events from a partially-over-quota batch
 are kept.

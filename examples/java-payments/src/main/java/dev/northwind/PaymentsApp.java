@@ -16,13 +16,13 @@ import java.util.logging.Logger;
  * Northwind Coffee — payments service (Java).
  *
  * Captures payments for placed orders and logs through java.util.logging. The
- * ZipLogger handler attaches to JUL, so an existing service adopts ZipLogger by
+ * Vanraso handler attaches to JUL, so an existing service adopts Vanraso by
  * adding one handler rather than by changing logging calls.
  *
  * Two things go wrong on purpose. Cards decline, which is an expected business
  * outcome logged as a warning. Currency conversion for an unlisted currency
  * throws a real IllegalStateException, which is a defect and is logged with the
- * throwable so ZipLogger receives the stack trace.
+ * throwable so Vanraso receives the stack trace.
  */
 public final class PaymentsApp {
 
@@ -76,7 +76,7 @@ public final class PaymentsApp {
                         + " at " + euros + " EUR");
             }
         } catch (IllegalStateException ex) {
-            // Logging the throwable is what gives ZipLogger the stack trace behind
+            // Logging the throwable is what gives Vanraso the stack trace behind
             // "which commit broke this?".
             LOG.log(Level.SEVERE, "Payment capture failed for order " + orderId
                     + " in " + currency, ex);
@@ -84,7 +84,7 @@ public final class PaymentsApp {
     }
 
     public static void main(String[] args) throws Exception {
-        String endpoint = envOr("ZIPLOGGER_ENDPOINT", "https://app.ziplogger.ai");
+        String endpoint = envOr("ZIPLOGGER_ENDPOINT", "https://app.vanraso.com");
         String apiKey = System.getenv("ZIPLOGGER_API_KEY");
         if (apiKey == null || apiKey.isBlank()) {
             System.err.println("ZIPLOGGER_API_KEY is required");

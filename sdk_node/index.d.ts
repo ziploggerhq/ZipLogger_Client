@@ -1,7 +1,7 @@
 export type Severity = 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 
 export interface ZipLoggerOptions {
-  /** Base URL of the ZipLogger server, e.g. "https://logs.yourcompany.com". */
+  /** Base URL of the Vanraso server, e.g. "https://logs.yourcompany.com". */
   endpoint: string
   /** Tenant ingestion API key (zk_...). */
   apiKey: string

@@ -3,7 +3,7 @@
 ## 0.5.0
 
 - `Ziplogger::BotProtection::Middleware`: Rack middleware (Rails, Sinatra, plain `config.ru`) that
-  enforces ZipLogger Bot Protection rules locally. Downloads the site's policy with a `botprotect`
+  enforces Vanraso Bot Protection rules locally. Downloads the site's policy with a `botprotect`
   key (ETag polling, last good policy cached on disk), verifies ES256 verification tokens, redirects
   browsers to verification or answers `401` JSON, blocks with the block page or `403` JSON, never
   blocks in Monitor mode, and reports counters and samples every minute. Opt in with
@@ -14,7 +14,7 @@
 
 ## 0.4.0
 
-First release of the Ruby SDK, versioned in step with the other ZipLogger SDKs.
+First release of the Ruby SDK, versioned in step with the other Vanraso SDKs.
 
 - `Ziplogger::Client`: non-blocking, never-raising `log` with a bounded queue, NDJSON batches,
   retry with exponential backoff (429 `Retry-After`, 408, 5xx, network), drop-on-backpressure

@@ -21,9 +21,9 @@ export interface EngageOptions {
   /** Where your site serves ziplogger-sw.js. Default "/ziplogger-sw.js". */
   serviceWorker?: string
   serviceWorkerScope?: string
-  /** False: the element picker and previews of the ZipLogger dashboard never run on this site. Default true. */
+  /** False: the element picker and previews of the Vanraso dashboard never run on this site. Default true. */
   preview?: boolean
-  /** ZipLogger's address. Default: the client's endpoint. */
+  /** Vanraso's address. Default: the client's endpoint. */
   endpoint?: string
 }
 
@@ -83,7 +83,7 @@ export interface EngageClient {
     /** Sends feedback from a form of your own. */
     submit(feedback: FeedbackInput): Promise<{ ok: boolean; id?: string; message?: string }>
   }
-  /** The two-way chat. Does nothing, and answers false, while it is switched off in ZipLogger → Engage → Settings. */
+  /** The two-way chat. Does nothing, and answers false, while it is switched off in Vanraso → Engage → Settings. */
   chat: {
     /** `message` is put in the box for the visitor to send. */
     open(preset?: { message?: string }): Promise<boolean>
@@ -102,7 +102,7 @@ export interface EngageClient {
   }
   /** What your site knows about the visitor besides the id, which `identify()` sets. */
   setUser(user: EngageUser): void
-  /** Ask ZipLogger again now instead of at the next page or in a few minutes. */
+  /** Ask Vanraso again now instead of at the next page or in a few minutes. */
   refresh(): void
   /** Nothing appears by itself until `resume()`. */
   pause(): void

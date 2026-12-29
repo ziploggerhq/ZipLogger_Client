@@ -1,10 +1,10 @@
 'use strict';
 /**
- * ZipLogger Bot Protection for Node.js servers (Express, Connect, Fastify's middie, or plain `http`).
+ * Vanraso Bot Protection for Node.js servers (Express, Connect, Fastify's middie, or plain `http`).
  *
- * The decision is local: a short-lived verification token (ES256 JWS) issued by ZipLogger is checked
+ * The decision is local: a short-lived verification token (ES256 JWS) issued by Vanraso is checked
  * against the public keys in the site's protection policy, which this module downloads with a secret
- * `botprotect` API key and keeps current. Nothing on the request path waits on ZipLogger.
+ * `botprotect` API key and keeps current. Nothing on the request path waits on Vanraso.
  *
  * The rules (path normalisation, pattern matching, rule priority, token validation, the decision) are
  * the same in every implementation (ASP.NET Core, WordPress, and this repository's Python, Java, Go, PHP
@@ -764,7 +764,7 @@ class PolicyClient {
 
   async refresh() {
     // Freshness counts from when the policy was asked for, not from when the answer arrived: a fetch that started
-    // before an outage and completes during it must not make the policy look newer than what ZipLogger last said.
+    // before an outage and completes during it must not make the policy look newer than what Vanraso last said.
     const askedAt = this.now();
     const headers = { 'X-Api-Key': this.options.apiKey, 'X-ZipLogger-Instance': this.instanceId, Accept: 'application/json' };
     // Echo the server's ETag: it changes with every edit and whenever the published keys change.
@@ -828,7 +828,7 @@ class PolicyClient {
   _fail(message) {
     this.lastError = message;
     this.recorder.error(message, this.now());
-    (this.options.logger || console).warn(`ZipLogger Bot Protection: ${message}. The last known policy stays in force.`);
+    (this.options.logger || console).warn(`Vanraso Bot Protection: ${message}. The last known policy stays in force.`);
   }
 
   _loadCache() {
@@ -836,10 +836,10 @@ class PolicyClient {
     if (!p || !fs.existsSync(p)) return;
     try {
       const policy = JSON.parse(fs.readFileSync(p, 'utf8'));
-      // Enforced, but not proof that ZipLogger is reachable: lastSuccess stays unset.
+      // Enforced, but not proof that Vanraso is reachable: lastSuccess stays unset.
       if (policy && policy.format === POLICY_FORMAT) this.policy = policy;
     } catch (e) {
-      (this.options.logger || console).warn(`ZipLogger Bot Protection: the policy cache ${p} could not be read: ${e.message}`);
+      (this.options.logger || console).warn(`Vanraso Bot Protection: the policy cache ${p} could not be read: ${e.message}`);
     }
   }
 
@@ -850,7 +850,7 @@ class PolicyClient {
       fs.writeFileSync(p + '.tmp', body);
       fs.renameSync(p + '.tmp', p);
     } catch (e) {
-      (this.options.logger || console).warn(`ZipLogger Bot Protection: the policy cache ${p} could not be written: ${e.message}`);
+      (this.options.logger || console).warn(`Vanraso Bot Protection: the policy cache ${p} could not be written: ${e.message}`);
     }
   }
 }
@@ -959,8 +959,8 @@ function redirect(res, location) {
 /**
  * Creates the middleware. Options:
  * - `apiKey` (required): a workspace key with the `botprotect` scope. Secret; server-side only.
- * - `endpoint`: ZipLogger base URL (default https://app.ziplogger.ai).
- * - `policyCachePath`: file for the last good policy, so a restart while ZipLogger is unreachable still enforces it.
+ * - `endpoint`: Vanraso base URL (default https://app.vanraso.com).
+ * - `policyCachePath`: file for the last good policy, so a restart while Vanraso is unreachable still enforces it.
  * - `failModeWithoutPolicy`: 'open' (default) or 'closed' before any policy was ever loaded.
  * - `alwaysAllowPaths`: never evaluated (default /health, /healthz, /favicon.ico, /robots.txt).
  * - `verifyCrawlers` (default true), `diagnosticHeaders` (default false), `trustProxy` (default false:
@@ -970,7 +970,7 @@ function redirect(res, location) {
  */
 function botProtection(options = {}) {
   const opts = {
-    endpoint: 'https://app.ziplogger.ai',
+    endpoint: 'https://app.vanraso.com',
     failModeWithoutPolicy: 'open',
     alwaysAllowPaths: ['/health', '/healthz', '/favicon.ico', '/robots.txt'],
     verifyCrawlers: true,
@@ -989,7 +989,7 @@ function botProtection(options = {}) {
     if (client.configured) {
       ready = client.refresh().then(() => client.start(Math.min(600, Math.max(5, client.policy?.refreshSeconds ?? 30)) * 1000));
     }
-    else logger.warn('ZipLogger Bot Protection is not configured (apiKey); no rule is enforced.');
+    else logger.warn('Vanraso Bot Protection is not configured (apiKey); no rule is enforced.');
   }
 
   async function handle(req, res, next) {
@@ -1055,7 +1055,7 @@ function botProtection(options = {}) {
       recorder.record(decision, method, now());
     } catch (e) {
       // A bug here must not take the site down: let the request through and make the error visible.
-      logger.error(`ZipLogger Bot Protection could not evaluate ${rawPath}; the request was allowed.`, e);
+      logger.error(`Vanraso Bot Protection could not evaluate ${rawPath}; the request was allowed.`, e);
       recorder.error('evaluation failed: ' + (e && e.name ? e.name : 'Error'), now());
       return next();
     }
@@ -1086,7 +1086,7 @@ function botProtection(options = {}) {
 
   function middleware(req, res, next) {
     handle(req, res, next).catch((e) => {
-      logger.error('ZipLogger Bot Protection failed; the request was allowed.', e);
+      logger.error('Vanraso Bot Protection failed; the request was allowed.', e);
       next();
     });
   }

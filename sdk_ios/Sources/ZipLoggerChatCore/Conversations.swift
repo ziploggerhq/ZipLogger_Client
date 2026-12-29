@@ -18,7 +18,7 @@ import Foundation
     }, newId: { UUID().uuidString.lowercased() })
 }
 
-/// What the chat knows and says to ZipLogger, without anything on the screen: the conversations of whoever is there, what is still
+/// What the chat knows and says to Vanraso, without anything on the screen: the conversations of whoever is there, what is still
 /// being sent, and when to look for answers. The same as sdk_browser/engage/conversations.js, and its tests are the same too.
 ///
 /// A conversation is read back with a secret this device made, never with a user id: that is only what an app claims.
@@ -137,7 +137,7 @@ import Foundation
         changed()
         soon(0)
     }
-    /// A new one. ZipLogger hears of it with the first message.
+    /// A new one. Vanraso hears of it with the first message.
     package func begin() { at = nil; keep(); changed() }
     package func write(_ text: String) { if text != draft { draft = text; keep() } }
 

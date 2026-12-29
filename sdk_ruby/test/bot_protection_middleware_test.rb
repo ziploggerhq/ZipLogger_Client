@@ -2,7 +2,7 @@
 
 require_relative "bot_protection_helper"
 
-# The middleware against a fake ZipLogger, driven through Rack::Lint.
+# The middleware against a fake Vanraso, driven through Rack::Lint.
 class BotProtectionMiddlewareTest < Minitest::Test
   include BotProtectionHelpers
 

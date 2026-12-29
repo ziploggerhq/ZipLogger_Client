@@ -10,7 +10,7 @@
  *   query). The server strips any query from it too.
  * - The `utm_*` campaign tags of the address. Nothing else from the query string is read.
  *
- * ZipLogger works out the channel (search, social, AI assistants, email, ads, referral, direct) on the server, so
+ * Vanraso works out the channel (search, social, AI assistants, email, ads, referral, direct) on the server, so
  * the rules are the same for every SDK and improve without an SDK release.
  */
 

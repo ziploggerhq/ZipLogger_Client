@@ -18,7 +18,7 @@ import java.util.logging.Logger;
  * }</pre>
  */
 public final class BotProtectionOptions {
-    public static final String DEFAULT_ENDPOINT = "https://app.ziplogger.ai";
+    public static final String DEFAULT_ENDPOINT = "https://app.vanraso.com";
     public static final List<String> DEFAULT_ALWAYS_ALLOW_PATHS = List.of("/health", "/healthz", "/favicon.ico", "/robots.txt");
 
     final String apiKey;
@@ -99,10 +99,10 @@ public final class BotProtectionOptions {
         /** Required: a workspace key with the {@code botprotect} scope. Secret; server-side only. */
         public Builder apiKey(String apiKey) { this.apiKey = apiKey; return this; }
 
-        /** ZipLogger base URL (default https://app.ziplogger.ai). */
+        /** Vanraso base URL (default https://app.vanraso.com). */
         public Builder endpoint(String endpoint) { this.endpoint = Objects.requireNonNull(endpoint, "endpoint"); return this; }
 
-        /** File for the last good policy, so a restart while ZipLogger is unreachable still enforces it. */
+        /** File for the last good policy, so a restart while Vanraso is unreachable still enforces it. */
         public Builder policyCachePath(Path path) { this.policyCachePath = path; return this; }
 
         public Builder policyCachePath(String path) { this.policyCachePath = path == null ? null : Path.of(path); return this; }
@@ -148,7 +148,7 @@ public final class BotProtectionOptions {
         /** Fetch the policy and start polling when the filter is created (default true). */
         public Builder autoStart(boolean autoStart) { this.autoStart = autoStart; return this; }
 
-        /** The HTTP client for ZipLogger calls (default a new {@link HttpClient}). */
+        /** The HTTP client for Vanraso calls (default a new {@link HttpClient}). */
         public Builder httpClient(HttpClient httpClient) { this.httpClient = httpClient; return this; }
 
         public Builder recorder(DecisionRecorder recorder) { this.recorder = recorder; return this; }

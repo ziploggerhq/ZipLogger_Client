@@ -24,7 +24,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** ZipLogger verification tokens: ES256 JWS, {@code typ: zlbv}, validated against the policy's public keys. */
+/** Vanraso verification tokens: ES256 JWS, {@code typ: zlbv}, validated against the policy's public keys. */
 public final class VerificationToken {
     private VerificationToken() {}
 
@@ -202,7 +202,7 @@ public final class VerificationToken {
                 strOrDefault(c, "jti", ""));
     }
 
-    /** JavaScript {@code Date.parse} for the ISO-8601 forms ZipLogger publishes; NaN when unparseable. */
+    /** JavaScript {@code Date.parse} for the ISO-8601 forms Vanraso publishes; NaN when unparseable. */
     static double parseDateMs(String text) {
         try { return OffsetDateTime.parse(text).toInstant().toEpochMilli(); } catch (RuntimeException ignored) { }
         try { return Instant.parse(text).toEpochMilli(); } catch (RuntimeException ignored) { }

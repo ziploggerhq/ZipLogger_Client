@@ -1,7 +1,7 @@
 /**
- * ZipLogger browser SDK — logs, errors, traces and product-analytics events.
+ * Vanraso browser SDK — logs, errors, traces and product-analytics events.
  *
- * Same delivery semantics as every ZipLogger SDK — bounded queue, NDJSON batches,
+ * Same delivery semantics as every Vanraso SDK — bounded queue, NDJSON batches,
  * retry with backoff honoring 429 Retry-After, drop-on-backpressure, never throws —
  * tuned for the browser: smaller defaults, `fetch(..., { keepalive: true })` so a
  * final flush survives page unload, and automatic page context on every event.
@@ -101,8 +101,8 @@ async function failureMessage(response) {
 export class ZipLoggerBrowser {
   /** @param {import('./index').BrowserOptions} options */
   constructor(options) {
-    if (!options || !options.endpoint) throw new Error('ZipLogger: endpoint is required')
-    if (!options.apiKey) throw new Error('ZipLogger: apiKey is required')
+    if (!options || !options.endpoint) throw new Error('Vanraso: endpoint is required')
+    if (!options.apiKey) throw new Error('Vanraso: apiKey is required')
 
     const trimmed = String(options.endpoint).replace(/\/+$/, '')
     this._url = /\/logs$/i.test(trimmed) ? trimmed : trimmed + '/ingest/v1/logs'
@@ -161,7 +161,7 @@ export class ZipLoggerBrowser {
       start: () => {
         if (this._replayOptions && typeof console !== 'undefined' && !this._replayHinted) {
           this._replayHinted = true
-          console.warn('ZipLogger: sessionReplay is configured but not attached. '
+          console.warn('Vanraso: sessionReplay is configured but not attached. '
             + "import { attachSessionReplay } from '@ziplogger/browser/replay' and call attachSessionReplay(client).")
         }
         return Promise.resolve()
@@ -200,7 +200,7 @@ export class ZipLoggerBrowser {
     if (this._queue.length >= this._queueCapacity) { this.dropped++; return }
 
     const fields = { environment: this._environment, ...this._rumLogContext?.(), ...entry.fields }
-    // With actor detection attached, the session lets ZipLogger label the log human / bot / unknown. (sessionId itself
+    // With actor detection attached, the session lets Vanraso label the log human / bot / unknown. (sessionId itself
     // is Session Replay's: it marks a log that has a recording to open.)
     if (this._actorDetector && this._sessionId && fields.actorSessionId === undefined) fields.actorSessionId = this._sessionId
     if (this._includePageContext && HAS_WINDOW) {
@@ -243,10 +243,10 @@ export class ZipLoggerBrowser {
    * Record a product-analytics event: a signup, a checkout, a plan change.
    *
    * Separate from `log()` on purpose. Logs are lines you read when something breaks; events are
-   * things people did, and they answer different questions in different places in ZipLogger.
+   * things people did, and they answer different questions in different places in Vanraso.
    * Never blocks, never throws.
    *
-   * The event is linked to the request it happened in through `requestId`, which ZipLogger
+   * The event is linked to the request it happened in through `requestId`, which Vanraso
    * correlates with logs and traces carrying the same trace id. With `instrumentFetch()` active,
    * the trace id of the most recent instrumented request (within `requestCorrelationTtlMs`,
    * default 5 s) is attached automatically; `options.requestId` overrides that. Events with no
@@ -419,7 +419,7 @@ export class ZipLoggerBrowser {
   /**
    * Instrument `window.fetch` for distributed tracing: every outgoing request to your own
    * backend gets a W3C `traceparent` header, so the server continues the SAME trace — a failed
-   * browser call and its backend waterfall share one trace id in ZipLogger. Failed requests
+   * browser call and its backend waterfall share one trace id in Vanraso. Failed requests
    * (HTTP >= 400 or network errors) are logged automatically with that trace id, which becomes
    * a "View trace" link on the server.
    *
@@ -434,7 +434,7 @@ export class ZipLoggerBrowser {
    * The user's session id travels with each instrumented request as W3C `baggage`
    * (`session.id=…`), and sits on the browser-side span as the OpenTelemetry `session.id`
    * attribute. A backend using ZipLogger.Metrics.AspNetCore (or any OTel SDK with a baggage
-   * span processor) copies it onto its own spans, which is what lets ZipLogger show everything a
+   * span processor) copies it onto its own spans, which is what lets Vanraso show everything a
    * session did across services. Servers must allow `baggage` in CORS the same way they allow
    * `traceparent`. Pass `propagateSession: false` to keep sending only the trace id.
    *
@@ -464,7 +464,7 @@ export class ZipLoggerBrowser {
       return propagateTo.some((origin) => url.startsWith(origin))
     }
 
-    // Ship the browser-side root spans over OTLP/JSON, so the ZipLogger waterfall shows the
+    // Ship the browser-side root spans over OTLP/JSON, so the Vanraso waterfall shows the
     // request from the user's browser down through every backend service — one trace.
     const flushSpans = () => {
       spanTimer = null

@@ -2,11 +2,11 @@
 
 Northwind Coffee's loyalty service: points, tiers, and how much a customer must still spend to
 reach the next tier. Plain PHP on the built-in web server, Monolog as the application logger,
-and the `ziplogger/ziplogger` Monolog handler shipping every record to ZipLogger.
+and the `ziplogger/ziplogger` Monolog handler shipping every record to Vanraso.
 
 What it demonstrates:
 
-- Monolog `context` arrays becoming searchable ZipLogger fields (`customerId`, `tier`, `points`,
+- Monolog `context` arrays becoming searchable Vanraso fields (`customerId`, `tier`, `points`,
   `durationMs`), and the channel name arriving as `category`.
 - `['exception' => $e]` becoming a real stack trace, the input to "which commit broke this?".
 - PHP's request lifecycle: each request buffers its own records and the client's shutdown
@@ -38,7 +38,7 @@ docker build -t northwind-loyalty .
 docker run --rm -e ZIPLOGGER_API_KEY=zk_... -p 8080:8080 northwind-loyalty
 ```
 
-Environment: `ZIPLOGGER_ENDPOINT` (default `https://app.ziplogger.ai`), `ZIPLOGGER_API_KEY`
+Environment: `ZIPLOGGER_ENDPOINT` (default `https://app.vanraso.com`), `ZIPLOGGER_API_KEY`
 (required), `ZIPLOGGER_ENVIRONMENT`, `DEMO_INTERVAL_SECONDS`, and `LOYALTY_URL` for the traffic
 script.
 

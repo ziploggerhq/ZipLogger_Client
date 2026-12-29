@@ -1,8 +1,10 @@
 # ziplogger (Java)
 
-Java SDK for [ZipLogger](https://ziplogger.ai) — a JDK-only client (Java 17+)
+Java SDK for [Vanraso](https://vanraso.com) — a JDK-only client (Java 17+)
 with a `java.util.logging` handler. Batching, retry with backoff (429-aware),
 drop-on-backpressure, automatic enrichment. **Zero dependencies.**
+
+> Vanraso was called ZipLogger until December 2026. Package names, class names, settings and your existing code stay the same.
 
 ```xml
 <dependency>
@@ -16,7 +18,7 @@ drop-on-backpressure, automatic enrichment. **Zero dependencies.**
 
 ```java
 var client = new ZipLoggerClient(new ZipLoggerClient.Options(
-    "https://app.ziplogger.ai", "zk_..."));
+    "https://app.vanraso.com", "zk_..."));
 
 client.log(new ZipLoggerClient.Entry()
     .message("order created")
@@ -43,8 +45,8 @@ on the roadmap.
 
 `dev.ziplogger.botprotection.ZipLoggerBotProtectionFilter` is a Jakarta Servlet filter (Spring Boot 3,
 Tomcat 10+, Jetty 11+) that blocks or challenges automated traffic using the Bot Protection rules you configure
-in ZipLogger. It downloads the site's policy and decides each request locally by checking the visitor's
-verification token; nothing on the request path waits on ZipLogger. `jakarta.servlet-api` is a `provided`,
+in Vanraso. It downloads the site's policy and decides each request locally by checking the visitor's
+verification token; nothing on the request path waits on Vanraso. `jakarta.servlet-api` is a `provided`,
 optional dependency, so the logging client keeps zero runtime dependencies.
 
 The key is a **server secret with the `botprotect` scope**, never your ingestion key and never sent to a browser.
@@ -75,8 +77,8 @@ FilterRegistrationBean<ZipLoggerBotProtectionFilter> zipLoggerBotProtection(
 | Option | Default | Purpose |
 |---|---|---|
 | `apiKey` | required | `botprotect` key, sent as `X-Api-Key` |
-| `endpoint` | `https://app.ziplogger.ai` | ZipLogger base URL |
-| `policyCachePath` | none | Last good policy, enforced after a restart while ZipLogger is down |
+| `endpoint` | `https://app.vanraso.com` | Vanraso base URL |
+| `policyCachePath` | none | Last good policy, enforced after a restart while Vanraso is down |
 | `failModeWithoutPolicy` | `open` | `closed` answers 503 until a policy has loaded |
 | `alwaysAllowPaths` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Never evaluated |
 | `verifyCrawlers` | `true` | Reverse and forward DNS check of claimed search crawlers |
@@ -93,12 +95,12 @@ as NDJSON batches (default 100 per request, 2s linger) to `/ingest/v1/logs`, ret
 failures (429 honoring `Retry-After`, 5xx, network) with exponential backoff, and drop with a
 counter (`client.dropped()`) when the queue overflows or retries exhaust. Enrichment —
 `environment`, `machineName`, `release`, `commitSha` (from `Options` or the standard
-`ZIPLOGGER_*` / `GIT_COMMIT` env vars) — feeds ZipLogger's git regression detection.
+`ZIPLOGGER_*` / `GIT_COMMIT` env vars) — feeds Vanraso's git regression detection.
 
 ## Test
 
 ```bash
-mvn test   # JUnit: Bot Protection conformance vectors and the filter against a fake ZipLogger
+mvn test   # JUnit: Bot Protection conformance vectors and the filter against a fake Vanraso
 
 javac -d out src/main/java/dev/ziplogger/*.java src/test/java/dev/ziplogger/SmokeTest.java
 java -cp out dev.ziplogger.SmokeTest

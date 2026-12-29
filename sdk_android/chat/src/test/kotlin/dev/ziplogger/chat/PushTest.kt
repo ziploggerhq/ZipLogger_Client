@@ -26,7 +26,7 @@ class PushTest {
         assertEquals(9, d.wire.calls.size)
     }
 
-    @Test fun `not before ZipLogger wants to hear of it again`() {
+    @Test fun `not before Vanraso wants to hear of it again`() {
         val d = Device { Answer(429, null, 60_000) }
         d.set("t")
         assertEquals(listOf(60_000L), d.timers.waiting())

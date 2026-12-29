@@ -28,7 +28,7 @@ import java.util.logging.Logger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** The servlet filter against a fake ZipLogger (com.sun.net.httpserver) with hand-written servlet fakes. */
+/** The servlet filter against a fake Vanraso (com.sun.net.httpserver) with hand-written servlet fakes. */
 class FilterTest {
     static final long NOW = ConformanceTest.NOW;
     static final String UA = ConformanceTest.UA;
@@ -46,7 +46,7 @@ class FilterTest {
         return l;
     }
 
-    /** A local HTTP server playing ZipLogger. */
+    /** A local HTTP server playing Vanraso. */
     static final class FakeZipLogger implements AutoCloseable {
         final HttpServer server;
         final AtomicInteger policyCalls = new AtomicInteger();

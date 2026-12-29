@@ -38,7 +38,7 @@ A custom message on the rule (a runbook link, who to wake) is included in every 
 
 **Allowances.** Every plan includes 20 voice calls, 50 SMS, and 100 emails per workspace per month.
 Past that, sends draw from prepaid credits. Connecting your own Twilio account makes phone
-notifications unmetered by ZipLogger.
+notifications unmetered by Vanraso.
 
 ## Webhook payload
 
@@ -78,7 +78,7 @@ Requirements for the endpoint:
 
 - **Publicly reachable over http(s).** URLs pointing at `localhost`, `.local`, `.internal`,
   private ranges, or cloud metadata addresses are rejected, since the request originates inside
-  ZipLogger's network. DNS is resolved at send time, so a public name pointing at a private
+  Vanraso's network. DNS is resolved at send time, so a public name pointing at a private
   address is rejected too.
 - **Answer within 10 seconds.** A hung webhook must not stall evaluation for other rules.
 - **No redirects.** Redirects are not followed. Give the final URL.
@@ -141,7 +141,7 @@ The Dashboards page derives a status for every service seen in the last 24 hours
 `errors` (error-level events in the last 15 minutes), or `silent` (no telemetry for 15+ minutes).
 
 A quiet service is not necessarily a dead one, so any service card's gear icon adds an **active
-health check**: a public URL ZipLogger requests on your chosen interval (1 to 60 minutes).
+health check**: a public URL Vanraso requests on your chosen interval (1 to 60 minutes).
 
 - Any response **below HTTP 400 counts as up**, recorded with latency.
 - An error status or a timeout marks the service **down**.

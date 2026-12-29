@@ -7,7 +7,7 @@ cross-language index: find the concept once, then use the column for your langua
 
 | Setting | Value |
 |---|---|
-| Endpoint | `https://app.ziplogger.ai` (the SDKs append `/ingest/v1/logs` for you) |
+| Endpoint | `https://app.vanraso.com` (the SDKs append `/ingest/v1/logs` for you) |
 | API key | An ingestion key created under **Settings → API keys**, shaped `zk_...` |
 
 The key travels as the `X-Api-Key` header. Keys can be rotated and revoked independently, so use a
@@ -27,7 +27,7 @@ several environments without a code change. Options passed in code always win.
 | `ZIPLOGGER_ENVIRONMENT` | Deployment environment | `DOTNET_ENVIRONMENT`, `ASPNETCORE_ENVIRONMENT`, `NODE_ENV`, `APP_ENV` (PHP), `RAILS_ENV`, `RACK_ENV` (Ruby), `ENVIRONMENT`; defaults to `production` |
 
 `release` and `commitSha` are the two that matter most: they are the inputs to git regression
-attribution. Without them ZipLogger can still cluster and search your errors, but it cannot tell
+attribution. Without them Vanraso can still cluster and search your errors, but it cannot tell
 you which commit introduced one.
 
 A typical CI injection looks like this:
@@ -102,13 +102,13 @@ The defaults suit a normal web service. Change them when your shape differs:
 - **Noisy debug logs**: filter at the logging framework level (log level, category filters) rather
   than at the SDK. Anything the SDK accepts counts toward your quota.
 
-## Turning ZipLogger off
+## Turning Vanraso off
 
 Do not conditionally wrap your logging calls. Configure the logging framework instead:
 
 - Leave the endpoint or key unset in local development and register the handler only when both are
   present. The .NET metrics package already no-ops when unconfigured.
-- In tests, add no ZipLogger provider at all, or point it at a local stub server.
+- In tests, add no Vanraso provider at all, or point it at a local stub server.
 - To stop shipping without a redeploy, revoke the key in **Settings → API keys**. Ingestion then
   answers `401`, batches are dropped immediately without retries, and the application keeps
   running normally.
@@ -116,4 +116,4 @@ Do not conditionally wrap your logging calls. Configure the logging framework in
 ## What counts toward your quota
 
 Logs and spans are metered together. Request metrics are not metered as logs. AI requests are
-metered separately per plan. See [pricing](https://ziplogger.ai/pricing.html) for current limits.
+metered separately per plan. See [pricing](https://vanraso.com/pricing.html) for current limits.

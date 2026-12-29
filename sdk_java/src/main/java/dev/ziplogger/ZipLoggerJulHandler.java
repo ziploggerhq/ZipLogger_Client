@@ -7,11 +7,11 @@ import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
 /**
- * java.util.logging handler for ZipLogger:
+ * java.util.logging handler for Vanraso:
  *
  * <pre>{@code
  * var client = new ZipLoggerClient(new ZipLoggerClient.Options(
- *     "https://app.ziplogger.ai", "zk_..."));
+ *     "https://app.vanraso.com", "zk_..."));
  * Logger.getLogger("").addHandler(new ZipLoggerJulHandler(client));
  * }</pre>
  *

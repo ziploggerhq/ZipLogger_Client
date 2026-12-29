@@ -1,5 +1,5 @@
 // What a visitor sees when Bot Protection refuses a request made from inside a page (fetch or XMLHttpRequest):
-// a popup that says so, with a button to ZipLogger's verification page. A blocked page load already gets the block
+// a popup that says so, with a button to Vanraso's verification page. A blocked page load already gets the block
 // page from the site's server; a request has only a status code and {"error": "..."}.
 //
 // Nothing here decides anything. The site's server checks the signed token on every request, whatever this file does.

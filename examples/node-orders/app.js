@@ -1,13 +1,13 @@
 /**
  * Northwind Coffee — orders service (Node.js).
  *
- * Uses Pino as the application logger and ships every line to ZipLogger through
+ * Uses Pino as the application logger and ships every line to Vanraso through
  * the `ziplogger/pino` transport, which is how most Node services will adopt it:
  * no logging calls change, one transport is added.
  *
  * The service walks orders through a small state machine and logs what happened.
  * Orders that ask for more units than the warehouse holds throw a real
- * OutOfStockError, so the stack trace ZipLogger receives points at a real line
+ * OutOfStockError, so the stack trace Vanraso receives points at a real line
  * in this file.
  */
 
@@ -15,7 +15,7 @@
 
 const pino = require('pino')
 
-const ENDPOINT = process.env.ZIPLOGGER_ENDPOINT || 'https://app.ziplogger.ai'
+const ENDPOINT = process.env.ZIPLOGGER_ENDPOINT || 'https://app.vanraso.com'
 const API_KEY = process.env.ZIPLOGGER_API_KEY || ''
 const INTERVAL = Number(process.env.DEMO_INTERVAL_SECONDS || 5) * 1000
 

@@ -5,7 +5,7 @@ import { look } from '../../sdk_browser/engage/dom.js'
 import { ENGAGE_LABELS } from '../../sdk_browser/engage.js'
 
 const ANSWER_MS = 1_500
-const OLDER_MS = 20_000      // as long as the app waits for ZipLogger
+const OLDER_MS = 20_000      // as long as the app waits for Vanraso
 
 const object = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
 const rows = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : [])
@@ -126,7 +126,7 @@ function tell(message) {
   const ios = globalThis.webkit?.messageHandlers?.ziplogger
   if (android) { if (android.post) android.post(text); else android.postMessage(text) }
   else if (ios) ios.postMessage(text)
-  else console.error('This page belongs in an app with the ZipLogger SDK.')
+  else console.error('This page belongs in an app with the Vanraso SDK.')
 }
 
 export function mount() {

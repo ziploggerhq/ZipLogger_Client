@@ -1,4 +1,4 @@
-# Northwind Coffee — eight demo services, one per ZipLogger SDK.
+# Northwind Coffee — eight demo services, one per Vanraso SDK.
 #
 # Each service installs its SDK from the public registry (NuGet, npm, PyPI, Maven
 # Central, the Go proxy, and — once registered — RubyGems and Packagist), so what runs
@@ -17,7 +17,7 @@
 name: northwind-demo
 
 x-ziplogger: &ziplogger
-  ZIPLOGGER_ENDPOINT: "${ZIPLOGGER_ENDPOINT:-https://app.ziplogger.ai}"
+  ZIPLOGGER_ENDPOINT: "${ZIPLOGGER_ENDPOINT:-https://app.vanraso.com}"
   ZIPLOGGER_API_KEY: "${ZIPLOGGER_API_KEY:?set ZIPLOGGER_API_KEY in .env}"
   ZIPLOGGER_ENVIRONMENT: "${ZIPLOGGER_ENVIRONMENT:-production}"
 
@@ -40,7 +40,7 @@ services:
     container_name: northwind-storefront
     depends_on: [checkout]
     environment:
-      ZIPLOGGER_ENDPOINT: "${ZIPLOGGER_ENDPOINT:-https://app.ziplogger.ai}"
+      ZIPLOGGER_ENDPOINT: "${ZIPLOGGER_ENDPOINT:-https://app.vanraso.com}"
       # A separate key for browser traffic: it is visible to anyone who opens devtools.
       ZIPLOGGER_BROWSER_API_KEY: "${ZIPLOGGER_BROWSER_API_KEY:?set ZIPLOGGER_BROWSER_API_KEY in .env}"
       ZIPLOGGER_ENVIRONMENT: "${ZIPLOGGER_ENVIRONMENT:-production}"

@@ -3,13 +3,13 @@
 For whoever changes the SDKs. App developers read [docs/mobile-chat.md](../docs/mobile-chat.md).
 
 One **engine** per platform holds everything that matters: the key, who the user is, the secret, the conversations, the
-network. Two **looks** draw it, and neither knows a key, a secret, a user id or an address of ZipLogger:
+network. Two **looks** draw it, and neither knows a key, a secret, a user id or an address of Vanraso:
 
 - `native`: the platform's own controls (Android views; UIKit).
 - `web`: the browser SDK's own panel (`sdk_browser/engage/chat.js`) in a web view, from one file inside the SDK
   (`sdk_mobile/webview/`). It has no network except pictures over https.
 
-Which one is shown: the app's `look` = `auto` (default) | `native` | `web`. `auto` follows ZipLogger → Engage → Settings → Chat →
+Which one is shown: the app's `look` = `auto` (default) | `native` | `web`. `auto` follows Vanraso → Engage → Settings → Chat →
 "In mobile apps" (`chat.appLook` = `native` | `web` in the bootstrap answer; missing or unknown = `native`). A change is used the
 next time the chat opens. Where the web view cannot be made (Android without a WebView package), `native` is shown instead.
 Both looks show the same conversations, and switching loses nothing, the unsent draft included.
@@ -21,7 +21,7 @@ From Java a null can come where Kotlin's type says there is none: it is logged a
 
 | | |
 |---|---|
-| `start(context, apiKey, options)` | `options`: `endpoint` (default `https://app.ziplogger.ai`, https only, except http to `localhost`, `127.0.0.1`, `10.0.2.2`), `look`, `labels` (map that replaces texts), `appVersion` (default: the app's own). Calling it again with other values replaces the first |
+| `start(context, apiKey, options)` | `options`: `endpoint` (default `https://app.vanraso.com`, https only, except http to `localhost`, `127.0.0.1`, `10.0.2.2`), `look`, `labels` (map that replaces texts), `appVersion` (default: the app's own). Calling it again with other values replaces the first |
 | `identify(userId, userHash?, name?, email?, traits?)` | As the browser's. `userHash`: HMAC made by the customer's server |
 | `logout()` | Nobody is signed in. Their conversations are not shown any more, and this device gets no notifications about them |
 | `open(from, message?)` | Opens the chat; `message` is put in the box, not sent. Answers false, and shows nothing, when the chat is off or not started |
@@ -63,7 +63,7 @@ good answer (theme, chat) is kept for offline starts. `enabled:false` or no `cha
 
 HTTP: `POST {endpoint}/engage/v1/...`, headers `X-Api-Key`, `Content-Type: application/json`. Every body has `anonymousId`, `userId?`,
 `userHash?`, `platform` (`ios` | `android`), `appVersion`. Timeout 20 s. No redirects are followed. Answers above 2 MB are refused. Contract:
-ZipLogger's `docs/engage/API_REFERENCE.md`. `chat/conversations`, `chat/thread`, `chat/messages`, `bootstrap` as the browser uses them.
+Vanraso's `docs/engage/API_REFERENCE.md`. `chat/conversations`, `chat/thread`, `chat/messages`, `bootstrap` as the browser uses them.
 
 ## Push
 

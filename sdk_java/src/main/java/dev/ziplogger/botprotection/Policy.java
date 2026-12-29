@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A site's protection policy as ZipLogger publishes it ({@code GET /bot/v1/policy}). Immutable. Fields keep the
+ * A site's protection policy as Vanraso publishes it ({@code GET /bot/v1/policy}). Immutable. Fields keep the
  * reference implementation's JavaScript semantics: a missing number compares as NaN (never true), a missing list
  * is empty, and a field of the wrong type counts as missing.
  */

@@ -1,7 +1,7 @@
 # Northwind Coffee — notifications (Ruby)
 
 A small Ruby service that renders order notifications in the customer's language and ships
-every log line to ZipLogger through `Ziplogger::Logger`, a `::Logger` subclass, which is how
+every log line to Vanraso through `Ziplogger::Logger`, a `::Logger` subclass, which is how
 most Ruby code adopts the SDK: hand it to anything that already takes a logger.
 
 What it demonstrates:
@@ -14,7 +14,7 @@ What it demonstrates:
 
 The storefront added Brazilian Portuguese (`pt-BR`) to its locale picker; nobody added a
 template for it. `Templates.for` does `TEXT.fetch(locale)`, so every notification for a `pt-BR`
-customer raises a real `KeyError` from a real line in `app.rb`. The stack trace ZipLogger
+customer raises a real `KeyError` from a real line in `app.rb`. The stack trace Vanraso
 receives resolves to an actual commit in this repository, so "which commit broke this?" has an
 honest answer.
 

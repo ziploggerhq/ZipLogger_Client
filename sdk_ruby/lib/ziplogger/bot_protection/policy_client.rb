@@ -83,7 +83,7 @@ module Ziplogger
       # Fetches the policy once. Never raises; a failure keeps the last known policy in force.
       def refresh
         # Freshness counts from when the policy was asked for, not from when the answer arrived: a fetch that started
-        # before an outage and completes during it must not make the policy look newer than what ZipLogger last said.
+        # before an outage and completes during it must not make the policy look newer than what Vanraso last said.
         asked_at = @now.call
         headers = { "X-Api-Key" => @options[:api_key].to_s, "X-ZipLogger-Instance" => @instance_id,
                     "Accept" => "application/json" }
@@ -212,7 +212,7 @@ module Ziplogger
           delay = [600, [5, number(p && p["refreshSeconds"]) || 30].max].min
         end
       rescue StandardError => e
-        log(:error, "ZipLogger Bot Protection: the policy thread stopped: #{e.class}: #{e.message}")
+        log(:error, "Vanraso Bot Protection: the policy thread stopped: #{e.class}: #{e.message}")
       ensure
         mark_ready
       end
@@ -267,7 +267,7 @@ module Ziplogger
       def failed(message)
         @last_error = message
         @recorder.error(message, @now.call)
-        log(:warn, "ZipLogger Bot Protection: #{message}. The last known policy stays in force.")
+        log(:warn, "Vanraso Bot Protection: #{message}. The last known policy stays in force.")
         nil
       end
 
@@ -282,10 +282,10 @@ module Ziplogger
         return if path.nil? || path.to_s.empty? || !File.exist?(path)
 
         policy = JSON.parse(File.read(path, mode: "rb"))
-        # Enforced, but not proof that ZipLogger is reachable: the last success stays unset.
+        # Enforced, but not proof that Vanraso is reachable: the last success stays unset.
         @policy = policy if policy.is_a?(Hash) && policy["format"] == POLICY_FORMAT
       rescue StandardError => e
-        log(:warn, "ZipLogger Bot Protection: the policy cache #{path} could not be read: #{e.message}")
+        log(:warn, "Vanraso Bot Protection: the policy cache #{path} could not be read: #{e.message}")
       end
 
       def save_cache(body)
@@ -296,7 +296,7 @@ module Ziplogger
         File.binwrite(tmp, body)
         File.rename(tmp, path)
       rescue StandardError => e
-        log(:warn, "ZipLogger Bot Protection: the policy cache #{path} could not be written: #{e.message}")
+        log(:warn, "Vanraso Bot Protection: the policy cache #{path} could not be written: #{e.message}")
       end
 
       def generate_instance_id

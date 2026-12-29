@@ -10,7 +10,7 @@ use ZipLogger\Client;
 use ZipLogger\Fields;
 
 /**
- * PSR-3 logger backed by a ZipLogger {@see Client}, for frameworks and libraries that take a
+ * PSR-3 logger backed by a Vanraso {@see Client}, for frameworks and libraries that take a
  * `Psr\Log\LoggerInterface` and nothing more.
  *
  *   $log = new ZipLogger\Psr\Logger($client, 'orders');
@@ -18,14 +18,14 @@ use ZipLogger\Fields;
  *
  * Sends message "Order 83112 created for acme" with fields orderId=83112, customer="acme" and
  * messageTemplate="Order {orderId} created for {customer}". The template is kept because that is
- * what ZipLogger clusters on: one pattern for every order instead of one pattern per order id.
+ * what Vanraso clusters on: one pattern for every order instead of one pattern per order id.
  * `context['exception']` (a Throwable, as PSR-3 reserves the key for) becomes `stackTrace`.
  *
  * Compatible with psr/log 1, 2 and 3: the method declares no parameter types (wider than every
  * version's interface) and a `void` return (narrower than 1.x's none, equal to 2.x and 3.x).
  *
  * One deliberate departure from the spec: PSR-3 says an unknown level SHOULD raise
- * `InvalidArgumentException`. A ZipLogger logging call never throws, so an unrecognised level
+ * `InvalidArgumentException`. A Vanraso logging call never throws, so an unrecognised level
  * becomes `info` instead, matching what the ingestion API does with an unknown severity.
  */
 final class Logger extends AbstractLogger

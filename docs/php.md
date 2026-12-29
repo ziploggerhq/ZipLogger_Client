@@ -24,7 +24,7 @@ use ZipLogger\Monolog\ZipLoggerHandler;
 
 $logger = new Logger('app');
 $logger->pushHandler(new ZipLoggerHandler(
-    'https://app.ziplogger.ai',
+    'https://app.vanraso.com',
     getenv('ZIPLOGGER_API_KEY'),
     ['source' => 'orders-api'],          // any Client option
 ));
@@ -67,7 +67,7 @@ named constructor arguments, which is exactly the handler's signature:
         'level' => env('LOG_LEVEL', 'info'),
         'handler' => ZipLogger\Monolog\ZipLoggerHandler::class,
         'with' => [
-            'endpoint' => env('ZIPLOGGER_ENDPOINT', 'https://app.ziplogger.ai'),
+            'endpoint' => env('ZIPLOGGER_ENDPOINT', 'https://app.vanraso.com'),
             'apiKey' => env('ZIPLOGGER_API_KEY'),
             'options' => [
                 'source' => env('ZIPLOGGER_SOURCE', env('APP_NAME', 'laravel')),
@@ -129,7 +129,7 @@ services:
             $level: 'info'
 
 parameters:
-    ziplogger.endpoint: 'https://app.ziplogger.ai'
+    ziplogger.endpoint: 'https://app.vanraso.com'
 ```
 
 ```yaml
@@ -155,7 +155,7 @@ For libraries and frameworks that take a `Psr\Log\LoggerInterface` and nothing m
 use ZipLogger\Client;
 use ZipLogger\Psr\Logger;
 
-$client = new Client(endpoint: 'https://app.ziplogger.ai', apiKey: 'zk_...', source: 'importer');
+$client = new Client(endpoint: 'https://app.vanraso.com', apiKey: 'zk_...', source: 'importer');
 $log = new Logger($client, 'importer');   // second argument becomes fields.category
 
 $log->info('Imported {count} rows from {file}', ['count' => 1200, 'file' => 'prices.csv']);
@@ -166,12 +166,12 @@ $log->error('Import failed', ['exception' => $e]);
 (`count = 1200`, `file = "prices.csv"`). The template itself is sent as `fields.messageTemplate`
 whenever a substitution happened.
 
-**Why keep the template:** ZipLogger clusters log lines into patterns and counts them. `Imported
+**Why keep the template:** Vanraso clusters log lines into patterns and counts them. `Imported
 1200 rows from prices.csv` and `Imported 8 rows from stock.csv` are two different messages, but one
 pattern, and the template is the pattern. Group or alert on `messageTemplate` when you want "how
 often does this line fire", and search the interpolated `message` when you want a specific run.
 Write `{placeholders}` rather than concatenating values into the string: `"Imported $count rows"`
-gives ZipLogger nothing to group on.
+gives Vanraso nothing to group on.
 
 ## Plain PHP and WordPress
 
@@ -181,7 +181,7 @@ No framework, no Monolog:
 require __DIR__ . '/vendor/autoload.php';
 
 $zl = new ZipLogger\Client([
-    'endpoint' => 'https://app.ziplogger.ai',
+    'endpoint' => 'https://app.vanraso.com',
     'apiKey' => getenv('ZIPLOGGER_API_KEY'),
     'source' => 'shop',
 ]);
@@ -203,7 +203,7 @@ In a WordPress plugin, create the client once on `plugins_loaded` and hand it ar
 ```php
 add_action('plugins_loaded', function (): void {
     $GLOBALS['ziplogger'] = new ZipLogger\Client([
-        'endpoint' => 'https://app.ziplogger.ai',
+        'endpoint' => 'https://app.vanraso.com',
         'apiKey' => defined('ZIPLOGGER_API_KEY') ? ZIPLOGGER_API_KEY : getenv('ZIPLOGGER_API_KEY'),
         'source' => 'wordpress',
         'release' => get_bloginfo('version'),
@@ -215,7 +215,7 @@ WP-Cron and WP-CLI commands are ordinary PHP requests or scripts, so the shutdow
 
 ## How delivery works in PHP
 
-The other ZipLogger SDKs ship from a background thread. PHP has none: in PHP-FPM every request is
+The other Vanraso SDKs ship from a background thread. PHP has none: in PHP-FPM every request is
 its own short-lived program, and a CLI script is one linear run. So the client buffers in memory
 and sends synchronously at one of four moments:
 
@@ -230,7 +230,7 @@ For a typical web request that logs a handful of lines, none of the first three 
 request's logs go out as one batch at shutdown. **Under PHP-FPM, that shutdown flush runs after
 the response has been sent to the web server** whenever `fastcgi_finish_request()` has been called.
 Laravel calls it in `Kernel::terminate()`, Symfony in `HttpKernel::terminate()`, so users of those
-frameworks never wait for ZipLogger. Under Apache `mod_php` or the built-in server there is no
+frameworks never wait for Vanraso. Under Apache `mod_php` or the built-in server there is no
 equivalent: the send happens before the connection closes, which is why the timeouts are short and
 the retry budget is small.
 
@@ -320,7 +320,7 @@ chained `getPrevious()` under `Caused by:`. Regression attribution matches those
 references against your commits, which is why `release` and `commitSha` should be set in
 production.
 
-`$e->getMessage()` on its own is one string among many; the trace is what lets ZipLogger say which
+`$e->getMessage()` on its own is one string among many; the trace is what lets Vanraso say which
 change introduced the failure.
 
 ## Configuration
@@ -348,7 +348,7 @@ The constructor takes named arguments or an options array with the same keys; an
 
 Methods: `log(severity, message, fields, exception, timestamp, overrides)`, `debug()`, `info()`,
 `warning()` / `warn()`, `error()`, `fatal()`, `flush()`, `close()`, `dropped()`, `pending()`,
-`url()`, and static `mapLevel()` (PSR-3 and Monolog names and Monolog numeric levels to ZipLogger
+`url()`, and static `mapLevel()` (PSR-3 and Monolog names and Monolog numeric levels to Vanraso
 severities).
 
 ### Environment variables
@@ -374,7 +374,7 @@ Laravel's `.env` file sidesteps this because `env()` reads it directly.
 
 ## Severity mapping
 
-| Input | ZipLogger severity |
+| Input | Vanraso severity |
 |---|---|
 | `debug`, Monolog 100 | `debug` |
 | `info`, `notice`, Monolog 200 and 250 | `info` |
@@ -395,7 +395,7 @@ $logger->info('Order {orderId} created', ['orderId' => 83112]);   // one pattern
 $logger->info("Order $orderId created");                            // one pattern per order: avoid
 ```
 
-If you do use `PsrLogMessageProcessor`, the interpolated message is what ships. The ZipLogger PSR-3
+If you do use `PsrLogMessageProcessor`, the interpolated message is what ships. The Vanraso PSR-3
 logger interpolates too, but keeps the template as `fields.messageTemplate` so grouping still works.
 
 ## Testing your own code
@@ -419,12 +419,12 @@ $client = new ZipLogger\Client(endpoint: 'http://test', apiKey: 'zk_test', trans
 
 ## Tracing
 
-Use OpenTelemetry's PHP SDK with the OTLP/HTTP exporter pointed at ZipLogger; nothing
-ZipLogger-specific is needed:
+Use OpenTelemetry's PHP SDK with the OTLP/HTTP exporter pointed at Vanraso; nothing
+Vanraso-specific is needed:
 
 ```bash
 composer require open-telemetry/sdk open-telemetry/exporter-otlp
-OTEL_EXPORTER_OTLP_ENDPOINT=https://app.ziplogger.ai \
+OTEL_EXPORTER_OTLP_ENDPOINT=https://app.vanraso.com \
 OTEL_EXPORTER_OTLP_HEADERS=X-Api-Key=zk_... \
 OTEL_SERVICE_NAME=orders-api \
 OTEL_PHP_AUTOLOAD_ENABLED=true php-fpm
@@ -435,11 +435,11 @@ so each line links to its waterfall. See [tracing](tracing.md#correlating-logs-w
 
 ## Bot Protection middleware
 
-The same package protects a PHP site with ZipLogger Bot Protection: it downloads the site's protection
+The same package protects a PHP site with Vanraso Bot Protection: it downloads the site's protection
 policy (rules and public keys) with a **`botprotect` key** and decides each request locally — allow,
 challenge (redirect to the verification page, or `401` JSON for APIs) or block (the block page, or `403`
 JSON). Verification tokens are ES256 signatures checked with `ext-openssl`; nothing on the request path
-waits for ZipLogger. The decision procedure is the one the Node.js, ASP.NET Core and WordPress middleware
+waits for Vanraso. The decision procedure is the one the Node.js, ASP.NET Core and WordPress middleware
 use, pinned by the same conformance vectors.
 
 The `botprotect` key is a server secret: keep it in the environment, never in a page. Browsers only use the
@@ -502,7 +502,7 @@ Either call the `Guard` in `public/index.php` before the kernel (above), or wrap
 | Option | Default | Purpose |
 |---|---|---|
 | `apiKey` | required | Key with the `botprotect` scope (secret) |
-| `endpoint` | `https://app.ziplogger.ai` | ZipLogger base URL |
+| `endpoint` | `https://app.vanraso.com` | Vanraso base URL |
 | `policyCachePath` | `sys_get_temp_dir()/ziplogger-bot-policy-<hash>.json` | Last good policy; state, lock and spool files sit beside it |
 | `failModeWithoutPolicy` | `open` | `closed` answers `503` + `Retry-After: 30` until a policy was ever loaded |
 | `alwaysAllowPaths` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Never evaluated |

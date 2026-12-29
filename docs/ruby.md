@@ -5,7 +5,7 @@ retries with backoff (429-aware), drop-on-backpressure, and automatic enrichment
 dependencies**: `net/http`, `json`, `socket`, and `logger` are all it uses. Ruby 3.0 or newer.
 
 Because `Ziplogger::Logger` is a real `::Logger`, anything that takes a logger (Rails, Sidekiq,
-Rack, ActiveJob, your own classes) can ship to ZipLogger without changing a logging call.
+Rack, ActiveJob, your own classes) can ship to Vanraso without changing a logging call.
 
 ## Install
 
@@ -24,7 +24,7 @@ gem "ziplogger"
 require "ziplogger"
 
 client = Ziplogger::Client.new(
-  endpoint: "https://app.ziplogger.ai",
+  endpoint: "https://app.vanraso.com",
   api_key:  ENV.fetch("ZIPLOGGER_API_KEY"),
   source:   "billing-worker",                 # optional; defaults to the script name
 )
@@ -37,7 +37,7 @@ logger.info(message: "Order created", orderId: 83112, customer: "acme")
 begin
   charge(order)
 rescue => e
-  logger.error(e)              # class + message + backtrace to ZipLogger's stackTrace field
+  logger.error(e)              # class + message + backtrace to Vanraso's stackTrace field
 end
 ```
 
@@ -51,7 +51,7 @@ end
   constructor or the `ZIPLOGGER_RELEASE` / `ZIPLOGGER_COMMIT_SHA` / `GIT_COMMIT` variables.
 
 Keep message templates constant and put the varying parts in fields. `logger.info(message: "Order
-created", orderId: id)` is one pattern ZipLogger can cluster and count; `logger.info("Order #{id}
+created", orderId: id)` is one pattern Vanraso can cluster and count; `logger.info("Order #{id}
 created")` is a new pattern per order and ruins grouping.
 
 ### Direct client
@@ -92,14 +92,14 @@ logger.info(message: "Order created", orderId: order.id, total: order.total.to_f
 ### Shipping Rails.logger
 
 Rails 7.1 and newer make `Rails.logger` an `ActiveSupport::BroadcastLogger`, so adding a
-destination is one call. Rails keeps writing its own log file or stdout; ZipLogger receives a copy
+destination is one call. Rails keeps writing its own log file or stdout; Vanraso receives a copy
 of every record, including ActionController's request lines and ActiveJob's job lines.
 
 ```ruby
 # config/initializers/ziplogger.rb
 if ENV["ZIPLOGGER_API_KEY"].present?
   ZIPLOGGER = Ziplogger::Client.new(
-    endpoint: ENV.fetch("ZIPLOGGER_ENDPOINT", "https://app.ziplogger.ai"),
+    endpoint: ENV.fetch("ZIPLOGGER_ENDPOINT", "https://app.vanraso.com"),
     api_key:  ENV["ZIPLOGGER_API_KEY"],
     source:   "web",
   )
@@ -219,9 +219,9 @@ logger = Logger.new(Ziplogger::LogDevice.new(client))
 ## Bot Protection middleware
 
 Blocks or challenges automated traffic on the paths you choose, using the Bot Protection rules you
-configure in ZipLogger (**Bot Protection** in the app). The browser SDK observes how a visitor
-behaves, ZipLogger scores it and issues a short-lived signed token, and this Rack middleware checks
-that token locally against your site's public keys. Nothing on the request path waits on ZipLogger.
+configure in Vanraso (**Bot Protection** in the app). The browser SDK observes how a visitor
+behaves, Vanraso scores it and issues a short-lived signed token, and this Rack middleware checks
+that token locally against your site's public keys. Nothing on the request path waits on Vanraso.
 0.5.0 or newer; it is not loaded by `require "ziplogger"`, so opt in with
 `require "ziplogger/bot_protection"`.
 
@@ -251,16 +251,16 @@ require "ziplogger/bot_protection"
 
 use Ziplogger::BotProtection::Middleware,
     api_key: ENV["ZIPLOGGER_BOTPROTECT_KEY"],
-    policy_cache_path: "/var/cache/myapp/zl-policy.json"   # keeps enforcing across a restart while ZipLogger is down
+    policy_cache_path: "/var/cache/myapp/zl-policy.json"   # keeps enforcing across a restart while Vanraso is down
 run MyApp
 ```
 
-- Rules, modes (Disabled / Monitor / Enforce), thresholds and exclusions all live in ZipLogger. The
+- Rules, modes (Disabled / Monitor / Enforce), thresholds and exclusions all live in Vanraso. The
   middleware polls the policy on a background thread (ETag, every 30 s by default) and reports
   aggregated decisions once a minute.
 - **Monitor** never blocks: it records what would have happened (`would_block`, `would_challenge`)
   so you can check the impact before switching a rule to Enforce.
-- Browsers without a token are redirected to ZipLogger's verification page and come back with one,
+- Browsers without a token are redirected to Vanraso's verification page and come back with one,
   which the middleware moves into an HttpOnly cookie. API calls get
   `401 {"error":"bot_verification_required","verifyUrl":…}` with
   `WWW-Authenticate: ZipLogger-Verification`; blocked requests get `403` (your block page for
@@ -275,9 +275,9 @@ run MyApp
 | Option | Default | Purpose |
 |---|---|---|
 | `api_key:` | required | Key with the `botprotect` scope (server secret) |
-| `endpoint:` | `https://app.ziplogger.ai` | ZipLogger base URL |
-| `policy_cache_path:` | none | Last good policy on disk (written atomically), enforced after a restart while ZipLogger is unreachable |
-| `fail_mode_without_policy:` | `:open` | `:closed` answers `503 {"error":"verification_unavailable"}` (with `Retry-After: 30`) until a policy was loaded. Each rule has its own fail mode for when ZipLogger is unreachable later |
+| `endpoint:` | `https://app.vanraso.com` | Vanraso base URL |
+| `policy_cache_path:` | none | Last good policy on disk (written atomically), enforced after a restart while Vanraso is unreachable |
+| `fail_mode_without_policy:` | `:open` | `:closed` answers `503 {"error":"verification_unavailable"}` (with `Retry-After: 30`) until a policy was loaded. Each rule has its own fail mode for when Vanraso is unreachable later |
 | `always_allow_paths:` | `/health`, `/healthz`, `/favicon.ico`, `/robots.txt` | Never evaluated. Patterns like the rules' (`/status/**`); setting it replaces the defaults |
 | `trust_proxy:` | `false` | `true` behind one reverse proxy you control, or the number of proxies. The client IP is then read from the right of `X-Forwarded-For` (entries a client adds itself are never trusted), and the scheme and host from `X-Forwarded-Proto` / `X-Forwarded-Host` |
 | `verify_crawlers:` | `true` | Confirm declared search engines by reverse and forward DNS, only where a rule allows their category |
@@ -303,7 +303,7 @@ Setup steps with your own site and key are in the app under **Bot Protection →
 
 ## Severity mapping
 
-| `::Logger` level | ZipLogger severity |
+| `::Logger` level | Vanraso severity |
 |---|---|
 | `DEBUG` | `debug` |
 | `INFO` | `info` |
@@ -375,8 +375,8 @@ ENV ZIPLOGGER_COMMIT_SHA=$GIT_COMMIT
 
 ## Tracing
 
-Use OpenTelemetry auto-instrumentation and point the OTLP exporter at ZipLogger; there is nothing
-ZipLogger-specific to install:
+Use OpenTelemetry auto-instrumentation and point the OTLP exporter at Vanraso; there is nothing
+Vanraso-specific to install:
 
 ```ruby
 # Gemfile
@@ -386,7 +386,7 @@ gem "opentelemetry-instrumentation-all"
 ```
 
 ```bash
-OTEL_EXPORTER_OTLP_ENDPOINT=https://app.ziplogger.ai \
+OTEL_EXPORTER_OTLP_ENDPOINT=https://app.vanraso.com \
 OTEL_EXPORTER_OTLP_HEADERS=X-Api-Key=zk_... \
 OTEL_SERVICE_NAME=orders-api \
   bundle exec puma

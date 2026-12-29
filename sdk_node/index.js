@@ -1,7 +1,7 @@
 'use strict'
 
 /**
- * ZipLogger Node.js SDK — core client.
+ * Vanraso Node.js SDK — core client.
  *
  * Mirrors the official .NET client's delivery semantics:
  *   - log() never blocks and never throws — delivery is asynchronous;
@@ -21,8 +21,8 @@ const SEVERITIES = new Set(['debug', 'info', 'warn', 'error', 'fatal'])
 class ZipLoggerClient {
   /** @param {import('./index').ZipLoggerOptions} options */
   constructor(options) {
-    if (!options || !options.endpoint) throw new Error('ZipLogger: endpoint is required')
-    if (!options.apiKey) throw new Error('ZipLogger: apiKey is required')
+    if (!options || !options.endpoint) throw new Error('Vanraso: endpoint is required')
+    if (!options.apiKey) throw new Error('Vanraso: apiKey is required')
 
     const trimmed = String(options.endpoint).replace(/\/+$/, '')
     this._url = /\/logs$/i.test(trimmed) ? trimmed : trimmed + '/ingest/v1/logs'
@@ -177,7 +177,7 @@ function packageVersion() {
   } catch { return undefined }
 }
 
-/** Map common level names/numbers (pino, winston, console) to ZipLogger severities. */
+/** Map common level names/numbers (pino, winston, console) to Vanraso severities. */
 function mapLevel(level) {
   if (typeof level === 'number') {
     // pino numeric levels

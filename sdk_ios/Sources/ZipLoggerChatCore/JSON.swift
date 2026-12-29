@@ -1,6 +1,6 @@
 import Foundation
 
-/// A JSON value. What ZipLogger, the app and the page say is read into this and checked field by field, so one odd field costs that
+/// A JSON value. What Vanraso, the app and the page say is read into this and checked field by field, so one odd field costs that
 /// field and not the whole answer.
 package enum JSON: Equatable, Codable {
     case null, bool(Bool), int(Int), double(Double), string(String), array([JSON]), object([String: JSON])

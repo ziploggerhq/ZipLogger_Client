@@ -6,7 +6,7 @@
  * Run:  ZIPLOGGER_API_KEY=zk_... php -S 0.0.0.0:8080 public/index.php
  *
  * A plain-PHP HTTP service using Monolog as the application logger and shipping every record to
- * ZipLogger through the `ziplogger/ziplogger` Monolog handler, which is how most PHP applications
+ * Vanraso through the `ziplogger/ziplogger` Monolog handler, which is how most PHP applications
  * will adopt it: no logging calls change, one handler is added.
  *
  * Each request is its own PHP run, exactly as under PHP-FPM. The handler buffers the request's
@@ -40,7 +40,7 @@ if ($apiKey === '') {
 $log = new Logger('loyalty');
 $log->pushHandler(new StreamHandler('php://stderr', Level::Info));
 $log->pushHandler(new ZipLoggerHandler(
-    getenv('ZIPLOGGER_ENDPOINT') ?: 'https://app.ziplogger.ai',
+    getenv('ZIPLOGGER_ENDPOINT') ?: 'https://app.vanraso.com',
     $apiKey,
     [
         'source' => 'loyalty',
@@ -122,7 +122,7 @@ try {
     $log->warning('Route not found', ['method' => $method, 'path' => $path]);
     $respond(404, ['error' => 'not found']);
 } catch (Throwable $e) {
-    // `exception` is the PSR-3 key for a Throwable; the handler turns it into ZipLogger's
+    // `exception` is the PSR-3 key for a Throwable; the handler turns it into Vanraso's
     // stackTrace plus exceptionType / exceptionMessage, which is what drives "which commit broke this?".
     $log->error('Loyalty request failed', [
         'exception' => $e,

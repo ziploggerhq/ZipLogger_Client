@@ -1,24 +1,26 @@
-# ZipLogger client documentation
+# Vanraso client documentation
 
-[ZipLogger](https://ziplogger.ai) is log management that finds the commit that broke production:
+[Vanraso](https://vanraso.com) is log management that finds the commit that broke production:
 search, dashboards, alerts, log-pattern clustering, distributed tracing, request metrics, AI
 analysis, and git regression attribution.
 
-This repository is the public integration documentation: how to send telemetry to ZipLogger from
+> Vanraso was called ZipLogger until December 2026. Package names, class names, settings and your existing code stay the same.
+
+This repository is the public integration documentation: how to send telemetry to Vanraso from
 any language, framework, or shipper, and how to read it back out. Every integration converges into
 the same pipeline, so all features work identically regardless of transport.
 
-ZipLogger is a hosted service. Your workspace lives at `https://app.ziplogger.ai` and your apps
+Vanraso is a hosted service. Your workspace lives at `https://app.vanraso.com` and your apps
 only need outbound HTTPS to reach it. There is nothing to install or operate.
 
 ## Quick start
 
-1. [Create a free account](https://ziplogger.ai/signup.html) (1,000 logs/day, free forever).
+1. [Create a free account](https://vanraso.com/signup.html) (1,000 logs/day, free forever).
 2. In the app, create an ingestion key under **Settings → API keys** (`zk_...`).
 3. Send your first log:
 
 ```bash
-curl -X POST https://app.ziplogger.ai/ingest/v1/logs \
+curl -X POST https://app.vanraso.com/ingest/v1/logs \
   -H "X-Api-Key: zk_..." \
   -H "Content-Type: application/json" \
   -d '{"message":"hello from curl","severity":"info","source":"quickstart"}'
@@ -52,7 +54,7 @@ Your log is searchable within seconds.
 | [Product analytics (Events)](docs/events.md) | `Track()`/`Identify()`, sessions, the `/ingest/v1/events` endpoint, and error-to-journey correlation |
 | [Releases and deploys](docs/releases.md) | The `ziplogger` CLI in CI: releases with their commits, deploys, and source-map uploads |
 | [Session replay](docs/session-replay.md) | Watch what a user did before an error: DOM recording, masking rules, sampling, retention, and what it costs the page |
-| [Migrate from Mixpanel](docs/migrate-from-mixpanel.md) | Point an existing Mixpanel SDK at ZipLogger: endpoint, token, identity mapping, historical import |
+| [Migrate from Mixpanel](docs/migrate-from-mixpanel.md) | Point an existing Mixpanel SDK at Vanraso: endpoint, token, identity mapping, historical import |
 | [Request metrics (APM)](docs/metrics.md) | ASP.NET Core middleware, custom metrics, and the `/ingest/v1/metrics` endpoint for any stack |
 | [MCP server](docs/mcp.md) | Query your workspace from Claude Code, Cursor, or any MCP client |
 | [Alerts and webhooks](docs/alerts-webhooks.md) | Webhook payload contract and the sandboxed custom-script API |
@@ -109,10 +111,10 @@ Paid plans are sold by **daily ingest volume**: 1 GB a day on Pro, 3 GB on Team,
 
 Either way an exhausted quota answers `429` with a `Retry-After` header pointing at the next UTC midnight, plus a JSON body showing current usage. Official SDKs honor it automatically, so your application is never blocked by an exhausted quota.
 
-See [pricing](https://ziplogger.ai/pricing.html) for plan limits and [the HTTP API reference](docs/http-api.md#responses) for the response body.
+See [pricing](https://vanraso.com/pricing.html) for plan limits and [the HTTP API reference](docs/http-api.md#responses) for the response body.
 
 ## Support
 
-- Documentation site: [ziplogger.ai/docs.html](https://ziplogger.ai/docs.html)
+- Documentation site: [vanraso.com/docs.html](https://vanraso.com/docs.html)
 - Support: [support@ziplogger.ai](mailto:support@ziplogger.ai)
 - Sales and partnerships: [contact@ziplogger.ai](mailto:contact@ziplogger.ai)

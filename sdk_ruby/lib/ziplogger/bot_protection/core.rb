@@ -8,11 +8,11 @@ require "resolv"
 require "time"
 
 module Ziplogger
-  # ZipLogger Bot Protection for Rack applications (Rails, Sinatra, Hanami, Roda, plain config.ru).
+  # Vanraso Bot Protection for Rack applications (Rails, Sinatra, Hanami, Roda, plain config.ru).
   #
-  # The decision is local: a short-lived verification token (ES256 JWS) issued by ZipLogger is checked
+  # The decision is local: a short-lived verification token (ES256 JWS) issued by Vanraso is checked
   # against the public keys in the site's protection policy, which this library downloads with a secret
-  # +botprotect+ API key and keeps current. Nothing on the request path waits on ZipLogger.
+  # +botprotect+ API key and keeps current. Nothing on the request path waits on Vanraso.
   #
   # The rules (path normalisation, pattern matching, rule priority, token validation, the decision) are the
   # same as the Node.js, ASP.NET Core and WordPress implementations; the shared conformance vectors in

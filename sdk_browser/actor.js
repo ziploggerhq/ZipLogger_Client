@@ -1,5 +1,5 @@
 /**
- * Actor detection for @ziplogger/browser: tells ZipLogger whether this browser session is a person,
+ * Actor detection for @ziplogger/browser: tells Vanraso whether this browser session is a person,
  * a bot or not yet known, from how the visitor behaves (pointer dynamics, timing, clicks, keys as
  * categories). Every event, log and replay of the session is then labelled with the verdict.
  *
@@ -10,7 +10,7 @@
  *   const detector = attachActorDetector(zl)
  *   detector.onVerdict((v) => console.log(v.classification, v.confidence))
  *
- * When Bot Protection is on for the site, ZipLogger also returns a short-lived signed token for a
+ * When Bot Protection is on for the site, Vanraso also returns a short-lived signed token for a
  * verified person. The detector keeps it in a first-party cookie (and offers it as a header for API
  * calls), and your server middleware checks it. The page never decides anything: the server scores
  * the measurements itself and ignores any score or "actor type" a page claims.
@@ -45,7 +45,7 @@ const DEFAULTS = {
   ignoreSelector: '[data-zl-no-track],[data-lab-ignore]',
   /**
    * When Bot Protection refuses a request this page made, show a popup with a "verify" button. How it looks and what it
-   * says is set in ZipLogger (Bot Protection → Block page). False: never; use onBlocked and verify() for your own.
+   * says is set in Vanraso (Bot Protection → Block page). False: never; use onBlocked and verify() for your own.
    */
   blockPopup: true,
   /** Called with { code, method } for every refused request. Return false to keep the popup from opening this time. */
@@ -308,5 +308,5 @@ let warned = false
 function warnOnce(message) {
   if (warned || typeof console === 'undefined') return
   warned = true
-  console.warn('ZipLogger: ' + message)
+  console.warn('Vanraso: ' + message)
 }

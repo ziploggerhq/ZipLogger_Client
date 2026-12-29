@@ -12,7 +12,7 @@ namespace ZipLogger\BotProtection;
  * - `outcome`: allowed, challenged, blocked, unavailable, would_challenge or would_block
  * - `reason`: protection_off, excluded, no_rule, trusted_automation, verified_crawler, verified_human, bot,
  *   below_threshold, unverified, expired_token, invalid_token, fail_open or fail_closed
- * - `rule`: the policy rule that applied (as served by ZipLogger), or null
+ * - `rule`: the policy rule that applied (as served by Vanraso), or null
  * - `tokenStatus`: see {@see Token::validate()}; `claims`: the token's claims when it could be read
  */
 final class Decision

@@ -18,7 +18,7 @@ internal data class Conversation(val id: String, val unread: Int, val preview: S
 
 internal enum class Sending(val wire: String) { WAITING("sending"), FAILED("failed") }
 
-/** `state` is null once ZipLogger has it. `n` is its place in the conversation. */
+/** `state` is null once Vanraso has it. `n` is its place in the conversation. */
 internal data class Message(val id: String, val n: Long, val mine: Boolean, val text: String, val at: String?, val name: String? = null, val state: Sending? = null) {
     fun json(): JSONObject = JSONObject().put("id", id).put("from", if (mine) "visitor" else "team").put("text", text).with("at", at).with("name", name).with("state", state?.wire)
 
@@ -47,7 +47,7 @@ internal data class Who(val key: String?, val verified: Boolean)
 internal data class Screen(val open: Boolean, val seeing: String?, val awake: Boolean)
 
 /**
- * What the chat knows and says to ZipLogger, without anything on the screen: the conversations of this user, what is still being
+ * What the chat knows and says to Vanraso, without anything on the screen: the conversations of this user, what is still being
  * sent, and when to look for answers. It is sdk_browser/engage/conversations.js in Kotlin; a change belongs in both.
  *
  * A conversation is read back with a secret this device made, never with a user id: that is only what an app claims.
@@ -168,14 +168,14 @@ internal class Conversations(
         secrets.settle()
         if (of != generation) return Reply(0, null, 0)
         val secret = secret(true)!!
-        // Before ZipLogger hears of it: an app that is closed in this moment would be a stranger to its own conversation.
+        // Before Vanraso hears of it: an app that is closed in this moment would be a stranger to its own conversation.
         if (!secretStored) {
             secrets.wait()
             if (of != generation) return Reply(0, null, 0)
             secretStored = true
         }
         val r = post("/engage/v1/chat/$path", body.put("token", secret.token).with("earlier", secret.earlier))
-        // The connection went away in the middle of the answer, or something on the way answered in ZipLogger's place.
+        // The connection went away in the middle of the answer, or something on the way answered in Vanraso's place.
         val value = if (r.ok) try { r.data?.let(read) } catch (_: JSONException) { null } else null
         if (r.ok && value == null) return Reply(0, null, 0)
         if (r.ok && secret.earlier != null && tokens[""] == secret.earlier) { tokens.remove(""); saveTokens() }
@@ -199,7 +199,7 @@ internal class Conversations(
         soon(0)
     }
 
-    /** A new one. ZipLogger hears of it with the first message. */
+    /** A new one. Vanraso hears of it with the first message. */
     fun begin() { at = null; keep(); changed() }
 
     fun send(text: String, email: String? = null) {

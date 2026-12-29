@@ -45,7 +45,7 @@ public class NullsTest {
         options.setLook(null);
         options.setAppVersion(null);
         assertEquals("Go", options.getLabels().get("send"));
-        assertEquals("https://app.ziplogger.ai", options.getEndpoint());
+        assertEquals("https://app.vanraso.com", options.getEndpoint());
         assertEquals(ZipLoggerChatLook.AUTO, options.getLook());
     }
 }

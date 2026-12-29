@@ -8,7 +8,7 @@ use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * The protection policy from ZipLogger, kept in a cache file, and the decision report back to it.
+ * The protection policy from Vanraso, kept in a cache file, and the decision report back to it.
  *
  * GET {endpoint}/bot/v1/policy with the secret `botprotect` key (and the last ETag, so an unchanged policy
  * costs a 304); POST {endpoint}/bot/v1/report with the decision counters. There is no background thread in
@@ -26,7 +26,7 @@ use Throwable;
  *
  * Verification counts as available when the policy was fetched or confirmed unchanged within
  * max(60, unavailableAfterSeconds) seconds, the same rule as the Node.js middleware. Loading the cache file
- * alone is not proof that ZipLogger is reachable: only lastSuccess in the state file is.
+ * alone is not proof that Vanraso is reachable: only lastSuccess in the state file is.
  */
 final class PolicyStore
 {
@@ -77,7 +77,7 @@ final class PolicyStore
             return;
         }
         $policy = json_decode($raw, true);
-        // Enforced, but not proof that ZipLogger is reachable: lastSuccess decides that.
+        // Enforced, but not proof that Vanraso is reachable: lastSuccess decides that.
         if (is_array($policy) && ($policy['format'] ?? null) === Evaluator::POLICY_FORMAT) {
             $this->policy = $policy;
             $this->loadedFrom = [$mtime, $size];
@@ -259,7 +259,7 @@ final class PolicyStore
 
     /**
      * Drains the recorder and posts the report now. Restored on a network error or a 5xx, so nothing is lost
-     * while ZipLogger is unreachable. Never throws.
+     * while Vanraso is unreachable. Never throws.
      */
     public function report(): void
     {
@@ -330,7 +330,7 @@ final class PolicyStore
 
     private function warn(string $message): void
     {
-        $message = 'ZipLogger Bot Protection: ' . $message;
+        $message = 'Vanraso Bot Protection: ' . $message;
         if ($this->logger !== null) {
             $this->logger->warning($message);
         } else {
